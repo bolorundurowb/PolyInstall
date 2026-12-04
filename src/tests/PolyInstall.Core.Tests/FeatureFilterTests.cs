@@ -6,6 +6,25 @@ namespace PolyInstall.Core.Tests;
 public class FeatureFilterTests
 {
     [Fact]
+    public void ComputeAllowedFiles_ShouldKeepFeatureAssignmentsDistinct_WhenPathsDifferOnlyByCase()
+    {
+        var index = new PayloadFeatureIndex
+        {
+            FeatureFiles =
+            {
+                ["uppercase"] = ["Readme.txt"],
+                ["lowercase"] = ["readme.txt"],
+            },
+        };
+
+        var allowed = FeatureFilter.ComputeAllowedFiles(index, ["Readme.txt", "readme.txt"],
+            new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "uppercase" });
+
+        allowed.Contains("Readme.txt").Must().BeTrue();
+        allowed.Contains("readme.txt").Must().BeFalse();
+    }
+
+    [Fact]
     public void ComputeAllowedFiles_WithNullIndex_AllowsAllFiles()
     {
         var allowed = FeatureFilter.ComputeAllowedFiles(

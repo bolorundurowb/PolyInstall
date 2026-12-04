@@ -87,6 +87,8 @@ Payload compression is **Brotli** or **GZip** (configured by `build.compression`
 | Semantic validation | Cross-field rules beyond schema | `ManifestSemanticValidator` (Core.Build) |
 | Embedded runtime JSON | snake_case JSON in bundle | Serialized by CLI; read by stub |
 
+The CLI keeps signing configuration on the build host. The runtime manifest omits the signing block.
+
 Regenerate schema after model changes:
 
 ```bash
@@ -151,6 +153,7 @@ Machine-scope elevation relaunch is **Windows-only**. On Linux/macOS a system-sc
 `MainWindow` drives steps from `ui.wizard_steps` (or a default welcome → destination → progress → finish flow). Step types include `welcome`, `eula`, `destination`, `features`, `progress`, `finish`. The `progress` step invokes `InstallCoordinator.Run` on a background thread with progress callbacks.
 
 Feature selection is stored in `InstallBootstrap.SelectedFeatures` and gates file copy, tasks, associations, and services.
+The payload feature index matches archive paths by their exact spelling, including case.
 
 ### Install coordinator
 
@@ -163,6 +166,9 @@ Feature selection is stored in `InstallBootstrap.SelectedFeatures` and gates fil
 - **Post-install** tasks.
 - Register `file_associations` and `services` from the manifest.
 - `InstallFinalizer` — write `.polyinstall/embedded-manifest.json` and `.polyinstall/install-state.json`; on Windows copy uninstall stub to `Uninstall.exe` and register ARP when configured.
+
+If a fresh install is cancelled during file copying, the coordinator removes files it created and restores files it
+overwrote. Once copying finishes, setup completes post-install tasks, registration and metadata together.
 
 ### Task engine
 
@@ -194,10 +200,11 @@ After a successful install or update, PolyInstall writes under `<install-dir>/.p
 | File | Purpose |
 |------|---------|
 | `install-state.json` | Product id, version, install location, scope, payload file list, selected features, registered services, PATH additions, ARP key path |
-| `embedded-manifest.json` | Full manifest JSON for uninstall and future updates |
+| `embedded-manifest.json` | Runtime manifest JSON for uninstall and future updates |
 | `tools/PolyInstall.Uninstall.exe` | Bundled uninstall host (Windows, when ARP enabled) |
 
 `InstalledProductLocator` uses this state to detect existing installs and enable update/repair flows.
+Each JSON file is written to a temporary sibling and then atomically replaced.
 
 ## Windows uninstall host
 
@@ -206,7 +213,9 @@ After a successful install or update, PolyInstall writes under `<install-dir>/.p
 1. Parse `--uninstall` / `--quiet` / optional `--install-location`.
 2. Read state and embedded manifest from `.polyinstall/`.
 3. Relaunch elevated if system-scope Windows services were registered.
-4. `UninstallCoordinator.Run` — uninstall tasks, unregister associations, stop/remove services, remove PATH entries, ARP unregister, delete payload files, schedule install root deletion (including `Uninstall.exe` on Windows).
+4. `UninstallCoordinator.Run` — uninstall tasks, unregister associations, stop/remove services, remove PATH entries,
+   unregister from Add/Remove Programs, and delete recorded payload and installer files. Remove the install directory
+   only if it is empty. If a legacy install has no file inventory, retain its payload files.
 
 The self-extracting **installer** stub does not implement `--uninstall`.
 

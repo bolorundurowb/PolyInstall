@@ -1,5 +1,3 @@
-using System.Diagnostics;
-using System.Text;
 using PolyInstall.Hosting;
 using PolyInstall.Manifest;
 using PolyInstall.Pal;
@@ -9,7 +7,7 @@ namespace PolyInstall.Install;
 public static class UninstallCoordinator
 {
     /// <summary>
-    /// Runs uninstall: tasks, ARP removal, file deletion, then schedules removal of the install root (including this process when it lives under the root).
+    /// Runs uninstall tasks, removes registrations and owned files, and removes the install root if empty.
     /// </summary>
     public static void Run(
         InstallStateDocument state,
@@ -51,15 +49,14 @@ public static class UninstallCoordinator
                 pal.Path.RemoveFromPath(pathEntry, scope);
         }
 
-        if (OperatingSystem.IsWindows())
-            WindowsArpRegistration.Unregister(state);
+        var removesWindowsHost = UninstallPlatform.HasWindowsUninstallHost(manifest);
+        if (removesWindowsHost)
+            UninstallPlatform.UnregisterWindowsInstall(state);
 
-        DeleteAllFilesExcept(runningExePath, installRoot);
-
-        if (OperatingSystem.IsWindows())
-            ScheduleWindowsDeleteInstallRoot(installRoot);
+        if (RemoveOwnedFiles(installRoot, state.PayloadFiles, runningExePath, removesWindowsHost))
+            UninstallPlatform.ScheduleWindowsHostRemoval(installRoot);
         else
-            TryDeleteDirectoryRecursive(installRoot);
+            PartialInstallCleanup.TryDeleteEmptyDirectory(installRoot);
     }
 
     private static string ValidateAndResolveInstallRoot(
@@ -86,7 +83,7 @@ public static class UninstallCoordinator
                 "Install state product id does not match the embedded manifest.");
         }
 
-        if (IsDangerousInstallRoot(installRoot))
+        if (IsDangerousInstallRoot(installRoot) || PayloadFileInventory.IsReparsePoint(installRoot))
         {
             throw new InvalidOperationException(
                 $"Refusing to uninstall from unsafe install root: {installRoot}");
@@ -100,11 +97,11 @@ public static class UninstallCoordinator
         try
         {
             return Path.TrimEndingDirectorySeparator(Path.GetFullPath(left))
-                .Equals(Path.TrimEndingDirectorySeparator(Path.GetFullPath(right)), StringComparison.OrdinalIgnoreCase);
+                .Equals(Path.TrimEndingDirectorySeparator(Path.GetFullPath(right)), UninstallPlatform.PathComparison);
         }
         catch
         {
-            return left.Equals(right, StringComparison.OrdinalIgnoreCase);
+            return left.Equals(right, UninstallPlatform.PathComparison);
         }
     }
 
@@ -166,7 +163,7 @@ public static class UninstallCoordinator
         if (pal.Services is null)
             throw new PlatformNotSupportedException("Service management is not supported on this platform.");
 
-        var platform = CurrentServicePlatform();
+        var platform = UninstallPlatform.CurrentServicePlatform;
         foreach (var service in services)
         {
             if (!service.Platform.Equals(platform, StringComparison.OrdinalIgnoreCase))
@@ -176,91 +173,35 @@ public static class UninstallCoordinator
         }
     }
 
-    private static string CurrentServicePlatform() =>
-        OperatingSystem.IsWindows()
-            ? "windows"
-            : OperatingSystem.IsMacOS()
-                ? "macos"
-                : "linux";
-
-    private static void DeleteAllFilesExcept(string runningExePath, string installRoot)
+    internal static bool RemoveOwnedFiles(
+        string installRoot,
+        IEnumerable<string>? payloadFiles,
+        string runningExePath,
+        bool ownsWindowsHost)
     {
-        installRoot = Path.TrimEndingDirectorySeparator(Path.GetFullPath(installRoot));
-        runningExePath = Path.GetFullPath(runningExePath);
+        var runningPath = Path.GetFullPath(runningExePath);
+        foreach (var relativePath in payloadFiles ?? [])
+            RemoveOwnedFile(installRoot, relativePath.Replace('\\', '/'), runningPath);
 
-        if (!Directory.Exists(installRoot))
+        if (ownsWindowsHost)
+        {
+            RemoveOwnedFile(installRoot, $"{InstallStatePaths.PolyDirName}/{InstallStatePaths.ToolsDirName}/{InstallStatePaths.UninstallPayloadFileName}", runningPath);
+            RemoveOwnedFile(installRoot, InstallStatePaths.UninstallExeFileName, runningPath);
+        }
+
+        RemoveOwnedFile(installRoot, $"{InstallStatePaths.PolyDirName}/{InstallStatePaths.EmbeddedManifestFileName}", runningPath);
+        RemoveOwnedFile(installRoot, $"{InstallStatePaths.PolyDirName}/{InstallStatePaths.InstallStateFileName}", runningPath);
+
+        return ownsWindowsHost && SamePath(runningPath, InstallStatePaths.UninstallExePath(installRoot));
+    }
+
+    private static void RemoveOwnedFile(string installRoot, string relativePath, string runningPath)
+    {
+        var path = PayloadFileInventory.SafeCombineUnderRoot(installRoot, relativePath);
+        if (path is null || SamePath(path, runningPath) || !File.Exists(path))
             return;
 
-        foreach (var file in Directory.EnumerateFiles(installRoot, "*", SearchOption.AllDirectories))
-        {
-            if (string.Equals(file, runningExePath, StringComparison.OrdinalIgnoreCase))
-                continue;
-            TryDeleteFile(file);
-        }
-
-        foreach (var dir in Directory.EnumerateDirectories(installRoot, "*", SearchOption.AllDirectories)
-                     .OrderByDescending(static d => d.Length))
-        {
-            TryDeleteEmptyDirectory(dir);
-        }
-    }
-
-    private static void TryDeleteFile(string path)
-    {
-        try
-        {
-            File.Delete(path);
-        }
-        catch
-        {
-        }
-    }
-
-    private static void TryDeleteEmptyDirectory(string path)
-    {
-        try
-        {
-            if (Directory.Exists(path) && Directory.EnumerateFileSystemEntries(path).FirstOrDefault() is null)
-                Directory.Delete(path);
-        }
-        catch
-        {
-        }
-    }
-
-    private static void TryDeleteDirectoryRecursive(string path)
-    {
-        try
-        {
-            if (Directory.Exists(path))
-                Directory.Delete(path, recursive: true);
-        }
-        catch
-        {
-        }
-    }
-
-    private static void ScheduleWindowsDeleteInstallRoot(string installRoot)
-    {
-        installRoot = Path.TrimEndingDirectorySeparator(Path.GetFullPath(installRoot));
-
-        // Uninstall.exe may still be running from installRoot; schedule a detached cleanup with retries.
-        var escapedPath = installRoot.Replace("'", "''", StringComparison.Ordinal);
-        var script =
-            $"$d = '{escapedPath}'; " +
-            "for ($i = 0; $i -lt 15; $i++) { " +
-            "  if (-not (Test-Path -LiteralPath $d)) { exit 0 } " +
-            "  try { Remove-Item -LiteralPath $d -Recurse -Force -ErrorAction Stop; exit 0 } " +
-            "  catch { Start-Sleep -Seconds 1 } " +
-            "} " +
-            "Remove-Item -LiteralPath $d -Recurse -Force";
-        var enc = Convert.ToBase64String(Encoding.Unicode.GetBytes(script));
-        Process.Start(new ProcessStartInfo
-        {
-            FileName = "powershell.exe",
-            Arguments = $"-NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand {enc}",
-            UseShellExecute = false,
-            CreateNoWindow = true,
-        });
+        File.Delete(path);
+        PayloadFileInventory.TryDeleteEmptyParentDirectories(installRoot, Path.GetDirectoryName(path));
     }
 }

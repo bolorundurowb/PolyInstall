@@ -24,7 +24,7 @@ public static class PayloadFileInventory
 
         foreach (var previousFile in previousPayloadFiles)
         {
-            var relativePath = NormalizeRelativePath(previousFile);
+            var relativePath = previousFile.Replace('\\', '/');
             if (newPayloadFiles.Contains(relativePath))
                 continue;
             if (IsGeneratedInstallArtifact(relativePath))
@@ -48,38 +48,50 @@ public static class PayloadFileInventory
         || relativePath.Equals($"{InstallStatePaths.PolyDirName}/{InstallStatePaths.EmbeddedManifestFileName}", StringComparison.OrdinalIgnoreCase)
         || relativePath.Equals(InstallStatePaths.UninstallExeFileName, StringComparison.OrdinalIgnoreCase);
 
-    private static string? SafeCombineUnderRoot(string root, string relativePath)
+    internal static string? SafeCombineUnderRoot(string root, string relativePath)
     {
-        var fullRoot = Path.TrimEndingDirectorySeparator(Path.GetFullPath(root));
-        var combined = Path.GetFullPath(Path.Combine(fullRoot, relativePath.Replace('/', Path.DirectorySeparatorChar)));
-        if (combined.Equals(fullRoot, StringComparison.OrdinalIgnoreCase)
-            || combined.StartsWith(fullRoot + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+        var segments = relativePath.Split('/');
+        if (segments.Any(segment => segment is "" or "." or ".."
+            || segment.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0))
+            return null;
+
+        var path = Path.GetFullPath(root);
+        if (IsReparsePoint(path))
+            return null;
+
+        foreach (var segment in segments)
         {
-            return combined;
+            path = Path.Combine(path, segment);
+            if (IsReparsePoint(path))
+                return null;
         }
 
-        return null;
+        return path;
     }
 
-    private static void TryDeleteEmptyParentDirectories(string installRoot, string? directory)
+    internal static bool IsReparsePoint(string path)
+    {
+        try
+        {
+            return (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0;
+        }
+        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+        {
+            return false;
+        }
+    }
+
+    internal static void TryDeleteEmptyParentDirectories(string installRoot, string? directory)
     {
         if (string.IsNullOrWhiteSpace(directory))
             return;
 
         var fullRoot = Path.TrimEndingDirectorySeparator(Path.GetFullPath(installRoot));
         var current = Path.TrimEndingDirectorySeparator(Path.GetFullPath(directory));
-        while (current.StartsWith(fullRoot + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+        var rootPrefix = Path.EndsInDirectorySeparator(fullRoot) ? fullRoot : fullRoot + Path.DirectorySeparatorChar;
+        while (current.StartsWith(rootPrefix, StringComparison.Ordinal))
         {
-            try
-            {
-                if (Directory.Exists(current) && Directory.EnumerateFileSystemEntries(current).FirstOrDefault() is null)
-                    Directory.Delete(current);
-            }
-            catch
-            {
-                return;
-            }
-
+            PartialInstallCleanup.TryDeleteEmptyDirectory(current);
             current = Path.GetDirectoryName(current) ?? "";
         }
     }

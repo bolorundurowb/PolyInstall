@@ -19,11 +19,15 @@ public static class InstallCoordinator
         var existing = ResolveExistingInstall(options.Manifest, dest, options.ExistingInstall);
         var mode = ResolveMode(options.Manifest, existing);
         var existedBefore = Directory.Exists(dest);
+        using var copyJournal = mode == InstallMode.Install ? new InstallCopyJournal(options.Progress) : null;
 
         InstallBootstrap.InstallDirectory = dest;
         options.CancellationToken.ThrowIfCancellationRequested();
         options.Progress?.Invoke($"Prepare folder: {dest}");
-        Directory.CreateDirectory(dest);
+        if (copyJournal is null)
+            Directory.CreateDirectory(dest);
+        else
+            copyJournal.PrepareDirectory(dest);
         options.OnInstallDirectoryPrepared?.Invoke(new InstallDirectoryPreparedInfo(dest, existedBefore, !existedBefore, mode));
         options.Progress?.Invoke(existedBefore ? $"Use existing folder: {dest}" : $"Create folder: {dest}");
 
@@ -47,7 +51,7 @@ public static class InstallCoordinator
         var installedPayloadFiles = allPayloadFiles
             .Where(f => allowedFiles.Contains(PayloadFileInventory.NormalizeRelativePath(f)))
             .ToList();
-        var newPayloadSet = installedPayloadFiles.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var newPayloadSet = installedPayloadFiles.ToHashSet(StringComparer.Ordinal);
         if (existing?.State?.PayloadFiles is { } previousPayloadFiles)
         {
             PayloadFileInventory.DeleteFilesMissingFromNewPayload(
@@ -68,10 +72,13 @@ public static class InstallCoordinator
             dest,
             allowedFiles,
             options.CancellationToken,
-            relativePath => options.Progress?.Invoke($"Copy file: {relativePath}"));
+            relativePath => options.Progress?.Invoke($"Copy file: {relativePath}"),
+            copyJournal);
         options.Progress?.Invoke(mode == InstallMode.Install ? "Files copied" : "Files updated");
 
         options.CancellationToken.ThrowIfCancellationRequested();
+        options.OnFinalising?.Invoke();
+        copyJournal?.Commit();
         options.Progress?.Invoke("Run post-install tasks");
         TaskEngine.RunPhase(options.Manifest.Tasks?.PostInstall, options.Pal, selectedFeatures);
         options.Progress?.Invoke("Post-install tasks completed");
@@ -91,7 +98,6 @@ public static class InstallCoordinator
 
         var registeredServices = InstallServices(activeServices, options.Pal, options.Progress);
 
-        options.CancellationToken.ThrowIfCancellationRequested();
         options.Progress?.Invoke("Write install metadata");
         var state = InstallFinalizer.FinalizeInstall(
             options.Manifest,
@@ -333,6 +339,7 @@ public sealed class InstallOperationOptions
     public ExistingInstallInfo? ExistingInstall { get; init; }
     public Action<string>? Progress { get; init; }
     public Action<InstallDirectoryPreparedInfo>? OnInstallDirectoryPrepared { get; init; }
+    public Action? OnFinalising { get; init; }
     public CancellationToken CancellationToken { get; init; }
 }
 

@@ -22,7 +22,7 @@ public static class FeatureFilter
         IEnumerable<string> payloadFiles,
         IReadOnlySet<string> selectedFeatures)
     {
-        var allowed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var allowed = new HashSet<string>(StringComparer.Ordinal);
 
         if (index is null)
         {
@@ -73,7 +73,7 @@ public static class FeatureFilter
 
     private static Dictionary<string, HashSet<string>> BuildFileToFeatures(PayloadFeatureIndex index)
     {
-        var map = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
+        var map = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
         foreach (var (featureId, files) in index.FeatureFiles)
         {
             if (string.IsNullOrWhiteSpace(featureId) || files is null)

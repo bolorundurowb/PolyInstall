@@ -36,6 +36,7 @@ For detailed guides, manifest reference, examples, CLI options, and troubleshoot
 - **Cross-platform installers** — Windows (.exe), Linux (AppImage), and macOS (DMG)
 - **Service registration** — Windows services, Linux systemd units, and macOS launchd jobs
 - **Avalonia UI** — responsive installer wizard across desktop platforms
+- **Windows uninstall** — removes recorded payload files and preserves other files in the install directory
 
 ## Quick start
 

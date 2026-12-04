@@ -139,11 +139,6 @@ public static class SilentInstallRunner
                 }
             }
 
-            var touchedDisk = false;
-            var createdInstallDirectory = false;
-            string? activeInstallDirectory = null;
-            var activeMode = InstallBootstrap.SelectedInstallMode;
-
             try
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -156,13 +151,6 @@ public static class SilentInstallRunner
                     ExistingInstall = existingInstall,
                     CancellationToken = cancellationToken,
                     Progress = Progress,
-                    OnInstallDirectoryPrepared = info =>
-                    {
-                        touchedDisk = true;
-                        createdInstallDirectory = info.CreatedInstallDirectory;
-                        activeInstallDirectory = info.InstallDirectory;
-                        activeMode = info.Mode;
-                    },
                 });
 
                 InstallBootstrap.InstallDirectory = result.InstallDirectory;
@@ -178,18 +166,6 @@ public static class SilentInstallRunner
             catch (OperationCanceledException)
             {
                 Progress("Setup was cancelled.");
-                if (touchedDisk
-                    && !string.IsNullOrWhiteSpace(activeInstallDirectory)
-                    && activeMode == InstallMode.Install)
-                {
-                    Progress("Running cleanup for the cancelled fresh install…");
-                    PartialInstallCleanup.Run(
-                        activeInstallDirectory!,
-                        extractRoot,
-                        createdInstallDirectory);
-                    Progress("Cleanup completed.");
-                }
-
                 return SilentExitCodes.Cancelled;
             }
         }
