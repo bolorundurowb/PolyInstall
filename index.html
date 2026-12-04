@@ -1472,8 +1472,7 @@ tasks:
             <div class="card">
               <h3>Shortcuts are not tracked for uninstall</h3>
               <p>
-                Uninstall removes everything under the install directory, but shortcuts, desktop entries, and registry
-                values created by tasks live outside it and are left in place today. Point shortcuts at files inside
+                Shortcuts, desktop entries, and registry values created by tasks are left in place today. Point shortcuts at files inside
                 <code>{AppDir}</code> so a stale shortcut is harmless, and document manual clean-up if it matters to your
                 users.
               </p>
@@ -1979,7 +1978,7 @@ $p.ExitCode</code></pre>
             <li>Check for processes running from the destination (see below).</li>
             <li>Run <code>tasks.pre_install</code>.</li>
             <li>On update, remove services registered by the previous version that the new manifest no longer declares.</li>
-            <li>Copy allowed payload files (core plus selected features); on update, prune files no longer in the payload.</li>
+            <li>Copy allowed payload files (core plus selected features), matching archive paths by exact spelling. On update, prune files no longer in the payload.</li>
             <li>Run <code>tasks.post_install</code>.</li>
             <li>Register top-level <code>file_associations</code> and <code>services</code>.</li>
             <li>Write <code>.polyinstall/install-state.json</code> and <code>embedded-manifest.json</code>; on Windows, copy <code>Uninstall.exe</code> and register Add/Remove Programs when enabled.</li>
@@ -1999,9 +1998,9 @@ $p.ExitCode</code></pre>
             <div class="card">
               <h3>Fresh install</h3>
               <p>
-                If files were already copied, the wizard offers <em>Run cleanup</em>, and silent installs clean up
-                automatically. A directory the installer created is removed entirely; in a pre-existing directory only
-                the copied payload files, PolyInstall state, and any Add/Remove Programs entry are removed.
+                During file copying, both the wizard and silent installer automatically remove files created by
+                the cancelled install and restore any files it overwrote. Once copying finishes, setup completes
+                post-install tasks, registration and metadata.
               </p>
             </div>
             <div class="card">
@@ -2019,6 +2018,11 @@ $p.ExitCode</code></pre>
             can run <code>Uninstall.exe</code> from the install root yourself. The installer itself does not accept
             <code>--uninstall</code>.
           </p>
+          <p>
+            The uninstaller removes recorded payload and installer files. It preserves other files and removes the
+            install directory only if it is empty. If an older installation has no recorded file inventory, the
+            uninstaller leaves its payload files in place.
+          </p>
           <pre><code class="language-powershell"># Interactive uninstall
 &amp; "$env:LOCALAPPDATA\Contoso Studio\Uninstall.exe" --uninstall
 
@@ -2032,13 +2036,13 @@ $p.ExitCode</code></pre>
             <li>Stops and removes registered services.</li>
             <li>Removes PATH entries added by <code>add_to_path</code>.</li>
             <li>Removes the Add/Remove Programs entry.</li>
-            <li>Deletes everything under the install root, then the root itself.</li>
+            <li>Deletes recorded payload and installer files, then removes the install root if it is empty.</li>
           </ol>
 
           <div class="callout">
-            <strong>Keep user data out of the install directory</strong>
-            Uninstall deletes the whole install root, including files your application created there after install.
-            Store settings, caches, and documents in the user's profile or data folders, not beside the executable.
+            <strong>User data survives uninstall</strong>
+            The uninstaller preserves files outside its inventory. Store settings, caches, and documents at paths
+            separate from files shipped in the payload.
           </div>
 
           <div class="grid two" style="margin-top: 1rem;">
@@ -2551,7 +2555,7 @@ jobs:
           <p>
             <code>build.signing</code> is optional. It is validated only when present, so unsigned installers require no
             signing configuration. Platform signing blocks should reference existing certificate stores, files, keychains,
-            or CI secrets rather than storing credentials in the manifest.
+            or CI secrets rather than storing credentials in the manifest. Signing settings stay on the build host.
           </p>
           <table>
             <thead>
