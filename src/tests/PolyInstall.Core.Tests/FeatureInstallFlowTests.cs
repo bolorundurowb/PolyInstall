@@ -79,6 +79,53 @@ public class FeatureInstallFlowTests : IDisposable
     }
 
     [Fact]
+    public void Run_ShouldRestoreExistingFiles_WhenFreshInstallIsCancelledAfterCopy()
+    {
+        var manifest = BuildManifestWithFeatures();
+        var sourceRoot = TestHelpers.NewTempDir();
+        var installRoot = TestHelpers.NewTempDir();
+        using var cancellation = new CancellationTokenSource();
+        try
+        {
+            var existingCore = Path.Combine(installRoot, "core.txt");
+            var existingOptional = Path.Combine(installRoot, "b", "b.txt");
+            File.WriteAllText(existingCore, "original core");
+            Directory.CreateDirectory(Path.GetDirectoryName(existingOptional) ?? installRoot);
+            File.WriteAllText(existingOptional, "original optional");
+            File.WriteAllText(Path.Combine(sourceRoot, "core.txt"), "replacement");
+            Directory.CreateDirectory(Path.Combine(sourceRoot, "b"));
+            File.WriteAllText(Path.Combine(sourceRoot, "b", "b.txt"), "optional payload");
+
+            var pal = new TestPal(installRoot);
+            InstallBootstrap.Init(manifest, sourceRoot, pal);
+            InstallBootstrap.SelectedFeatures = [];
+            Action run = () => InstallCoordinator.Run(new InstallOperationOptions
+            {
+                Manifest = manifest,
+                ExtractRoot = sourceRoot,
+                Destination = installRoot,
+                Pal = pal,
+                CancellationToken = cancellation.Token,
+                Progress = message =>
+                {
+                    if (message == "Copy file: core.txt")
+                        cancellation.Cancel();
+                },
+            });
+
+            run.Throws<OperationCanceledException>();
+            File.ReadAllText(existingCore).Must().Be("original core");
+            File.ReadAllText(existingOptional).Must().Be("original optional");
+            Directory.EnumerateFiles(installRoot, "*", SearchOption.AllDirectories).Count().Must().Be(2);
+        }
+        finally
+        {
+            TestHelpers.TryDeleteDirectory(sourceRoot);
+            TestHelpers.TryDeleteDirectory(installRoot);
+        }
+    }
+
+    [Fact]
     public void InstallCoordinator_Update_DeselectingFeature_PrunesPreviousFiles()
     {
         var manifest = BuildManifestWithFeatures();

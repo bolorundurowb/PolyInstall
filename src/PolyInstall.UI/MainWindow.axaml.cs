@@ -30,7 +30,6 @@ public partial class MainWindow : Window
     private CancellationTokenSource? _installCts;
     private bool _installInProgress;
     private bool _installTouchedDisk;
-    private bool _installCreatedInstallDirectory;
     private bool _installRan;
     private string? _activeInstallDirectory;
     private InstallMode _activeInstallMode = InstallMode.Install;
@@ -535,7 +534,6 @@ public partial class MainWindow : Window
         _installCts = new CancellationTokenSource();
         _installInProgress = true;
         _installTouchedDisk = false;
-        _installCreatedInstallDirectory = false;
         _activeInstallDirectory = null;
         _activeInstallMode = InstallBootstrap.SelectedInstallMode;
         BackButton.IsEnabled = false;
@@ -569,10 +567,10 @@ public partial class MainWindow : Window
                     ExistingInstall = InstallBootstrap.ExistingInstall,
                     CancellationToken = _installCts.Token,
                     Progress = QueueProgressEntry,
+                    OnFinalising = () => Dispatcher.UIThread.Post(() => CancelButton.IsEnabled = false),
                     OnInstallDirectoryPrepared = info =>
                     {
                         _installTouchedDisk = true;
-                        _installCreatedInstallDirectory = info.CreatedInstallDirectory;
                         _activeInstallDirectory = info.InstallDirectory;
                         _activeInstallMode = info.Mode;
                     },
@@ -724,7 +722,7 @@ public partial class MainWindow : Window
             defaultChoice: "No",
             "Yes",
             "No");
-        if (!string.Equals(confirm, "Yes", StringComparison.Ordinal))
+        if (!string.Equals(confirm, "Yes", StringComparison.Ordinal) || !CancelButton.IsEnabled)
             return;
 
         if (!_installInProgress)
@@ -767,33 +765,6 @@ public partial class MainWindow : Window
             return;
         }
 
-        var choice = await ShowChoiceDialogAsync(
-            "Setup cancelled",
-            "Setup was cancelled. Some files may remain.",
-            defaultChoice: "Close",
-            "Run cleanup",
-            "Close");
-
-        if (!string.Equals(choice, "Run cleanup", StringComparison.Ordinal))
-        {
-            Close();
-            return;
-        }
-
-        if (_progressText is not null)
-            _progressText.Text = "Running cleanup…";
-        AppendProgressEntry("Run cleanup");
-        await Task.Run(() => PartialInstallCleanup.Run(
-            _activeInstallDirectory!,
-            InstallBootstrap.ExtractRoot,
-            _installCreatedInstallDirectory));
-        AppendProgressEntry("Cleanup completed");
-
-        await ShowChoiceDialogAsync(
-            "Cleanup complete",
-            "Cleanup finished. Setup will now close.",
-            defaultChoice: "Close",
-            "Close");
         Close();
     }
 

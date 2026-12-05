@@ -14,12 +14,13 @@ build:
   windows:
     install_scope: user
     # When true (default), publish PolyInstall.Uninstall into the same stubs/<rid>/ folder before `polyinstall build` (README).
+    # Uninstall removes recorded payload files and keeps other files in the install directory.
     register_arp: true
   # linux:
   #   package: appimage   # requires Linux host + mksquashfs (squashfs-tools)
   # macos:
   #   package: dmg        # requires macOS host + hdiutil
-  # Optional: omit build.signing to produce unsigned installers.
+  # Optional: omit build.signing to produce unsigned installers. Signing settings stay on the build host.
   # signing:
   #   windows:
   #     certificate_path: "${WINDOWS_CERT_PATH}"      # or certificate_thumbprint / certificate_subject

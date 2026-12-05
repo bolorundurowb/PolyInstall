@@ -76,7 +76,7 @@ public static class InstallerBuildPipeline
         BuildLog.Info("Collecting files from manifest entries…");
         var baseFiles = new List<(string EntryName, string FullPath)>();
         var featureIndex = manifest.Features is { Count: > 0 } ? new PayloadFeatureIndex() : null;
-        var seenCore = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var seenCore = new HashSet<string>(StringComparer.Ordinal);
         var seenPerFeature = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
         foreach (var entry in manifest.Files)
         {
@@ -101,7 +101,7 @@ public static class InstallerBuildPipeline
                     foreach (var featureId in entryFeatures)
                     {
                         if (!seenPerFeature.TryGetValue(featureId, out var set))
-                            seenPerFeature[featureId] = set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                            seenPerFeature[featureId] = set = new HashSet<string>(StringComparer.Ordinal);
                         if (!featureIndex.FeatureFiles.TryGetValue(featureId, out var list))
                             featureIndex.FeatureFiles[featureId] = list = [];
                         if (set.Add(g.RelativePath))
@@ -170,7 +170,7 @@ public static class InstallerBuildPipeline
             var sanitizedProductName = SanitizeProductName(manifest.Metadata.Name);
             var outName = ResolveOutputName(manifest, target, ext);
             var outPath = Path.Combine(outDir, outName);
-            var manifestJson = JsonSerializer.Serialize(manifest, InstallManifest.JsonOptions);
+            var manifestJson = SerializeRuntimeManifest(manifest);
             var targetFiles = new List<(string EntryName, string FullPath)>(baseFiles);
             var temporaryPaths = new List<string>();
             try
@@ -257,6 +257,20 @@ public static class InstallerBuildPipeline
     /// The runtime stub only decodes raster logos. When <c>ui.logo_path</c> points at an SVG, render it to PNG, add the
     /// PNG to the payload as a core file and rewrite <c>logo_path</c> to the PNG entry.
     /// </summary>
+    internal static string SerializeRuntimeManifest(InstallManifest manifest)
+    {
+        var signing = manifest.Build.Signing;
+        manifest.Build.Signing = null;
+        try
+        {
+            return JsonSerializer.Serialize(manifest, InstallManifest.JsonOptions);
+        }
+        finally
+        {
+            manifest.Build.Signing = signing;
+        }
+    }
+
     internal static void RasterizeSvgLogo(
         InstallManifest manifest,
         string baseDirectory,
