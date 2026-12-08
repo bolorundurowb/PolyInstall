@@ -1400,6 +1400,12 @@ tasks:
       parameters:
         path: "{AppDir}"
         scope: user
+    - require: os.isWindows
+      action: set_environment_variable
+      parameters:
+        name: CONTOSO_STUDIO_HOME
+        value: "{AppDir}"
+        scope: user
     - require: os.isLinux
       action: create_desktop_entry
       parameters:
@@ -1414,17 +1420,17 @@ tasks:
         path: "{AppDir}/ContosoStudio"
         mode: 755
   # Uninstall phases accept only file_association, which unregisters the association.
-  # Files, services, PATH entries, top-level file_associations, and the Add/Remove
-  # Programs entry are cleaned up automatically.
+  # Uninstall automatically cleans up files, services, PATH entries, managed
+  # environment variables, top-level file associations and the Add/Remove Programs entry.
   pre_uninstall: []</code></pre>
 
           <div class="callout">
             <strong>Uninstall phases are not install phases</strong>
             <code>create_shortcut</code>, <code>write_registry</code>, <code>create_desktop_entry</code>,
-            <code>set_permissions</code>, and <code>add_to_path</code> are not valid in
+            <code>set_permissions</code>, <code>add_to_path</code> and <code>set_environment_variable</code> are not valid in
             <code>pre_uninstall</code> or <code>post_uninstall</code>. <code>polyinstall validate</code> reports
-            <code>PI204</code>. Only <code>file_association</code> is valid there. Files, services, PATH entries, and
-            associations are removed automatically.
+            <code>PI204</code>. Only <code>file_association</code> is valid there. Uninstall automatically cleans up
+            files, services, PATH entries, managed environment variables and associations.
           </div>
 
           <h3 style="margin-top: 1.6rem;">Shortcut and file association behaviour</h3>
@@ -1657,6 +1663,12 @@ tasks:
                 <td><code>scope: user</code> with any install scope; <code>scope: machine</code> with machine installs.</td>
                 <td><code>scope: machine</code> in a user-scope Windows install.</td>
                 <td>Machine PATH changes require <code>build.windows.install_scope: machine</code>.</td>
+              </tr>
+              <tr>
+                <td><code>set_environment_variable</code> task</td>
+                <td>Windows user scope and Windows machine scope with a machine install.</td>
+                <td>Linux and macOS. The Windows condition skips the task on these platforms.</td>
+                <td>Uninstall requests elevation to restore machine-scope variables.</td>
               </tr>
               <tr>
                 <td><code>ui.mode: silent</code></td>
@@ -2035,6 +2047,7 @@ $p.ExitCode</code></pre>
             <li>Unregisters top-level <code>file_associations</code> for the installed features.</li>
             <li>Stops and removes registered services.</li>
             <li>Removes PATH entries added by <code>add_to_path</code>.</li>
+            <li>Restores environment variables still set to the value installed by <code>set_environment_variable</code>.</li>
             <li>Removes the Add/Remove Programs entry.</li>
             <li>Deletes recorded payload and installer files, then removes the install root if it is empty.</li>
           </ol>
@@ -3064,7 +3077,7 @@ files:
               <tr>
                 <td><code>action</code></td>
                 <td>string</td>
-                <td>Task action to run. Supported actions are <code>create_shortcut</code>, <code>write_registry</code>, <code>create_desktop_entry</code>, <code>set_permissions</code>, <code>add_to_path</code>, and <code>file_association</code>. Unknown actions fail with <code>PI160</code>.</td>
+                <td>Task action to run. Supported actions are <code>create_shortcut</code>, <code>write_registry</code>, <code>create_desktop_entry</code>, <code>set_permissions</code>, <code>add_to_path</code>, <code>set_environment_variable</code> and <code>file_association</code>. Unknown actions fail with <code>PI160</code>.</td>
                 <td>Choose the action first, then fill <code>parameters</code> with the keys that action expects. In uninstall phases, only <code>file_association</code> is valid.</td>
               </tr>
               <tr>
@@ -3124,6 +3137,12 @@ files:
                 <td>Add an installed CLI or tool directory to PATH. Machine scope requires <code>build.windows.install_scope: machine</code>. Entries are recorded and removed on uninstall.</td>
               </tr>
               <tr>
+                <td><code>set_environment_variable</code></td>
+                <td>Windows (requires <code>os.isWindows</code>)</td>
+                <td><code>name</code>, <code>value</code> (supports path placeholders) and optional <code>scope</code> (<code>user</code> by default or <code>machine</code>).</td>
+                <td>Set a persistent environment variable during install. Machine scope requires <code>build.windows.install_scope: machine</code>. Use <code>add_to_path</code> for PATH.</td>
+              </tr>
+              <tr>
                 <td><code>file_association</code></td>
                 <td>Windows, Linux, macOS (needs an OS <code>require</code> predicate)</td>
                 <td><code>extension</code>, <code>description</code>, <code>command</code>, optional <code>prog_id</code>, <code>icon</code>, <code>mime_type</code>, and macOS <code>bundle_path</code>.</td>
@@ -3131,6 +3150,12 @@ files:
               </tr>
             </tbody>
           </table>
+
+          <p>
+            The bundled Windows uninstaller restores the previous environment variable value or removes the variable
+            if setup created it. If the variable changed since setup last wrote it, uninstall leaves it alone.
+            PolyInstall saves the previous value in install state, so use this action for non-secret settings.
+          </p>
 
           <div class="callout">
             <strong>Placeholders you will use often</strong>
@@ -3184,6 +3209,7 @@ files:
               <tr><td><code>PI195</code>, <code>PI196</code></td><td><code>add_to_path</code></td><td>Invalid <code>scope</code>; machine scope in a user-scope install.</td></tr>
               <tr><td><code>PI197</code>–<code>PI202</code></td><td><code>file_association</code> task</td><td>No OS predicate; missing or undotted <code>extension</code>; missing <code>description</code> or <code>command</code>; missing <code>bundle_path</code> on macOS.</td></tr>
               <tr><td><code>PI204</code></td><td>tasks</td><td>An action other than <code>file_association</code> appears in <code>pre_uninstall</code> or <code>post_uninstall</code>.</td></tr>
+              <tr><td><code>PI205</code>–<code>PI209</code></td><td><code>set_environment_variable</code></td><td>Missing Windows predicate, invalid name or value, invalid scope, or machine scope in a user-scope install.</td></tr>
             </tbody>
           </table>
         </section>
