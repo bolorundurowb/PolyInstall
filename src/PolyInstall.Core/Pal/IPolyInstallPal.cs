@@ -9,6 +9,7 @@ public interface IPolyInstallPal : IInstallPathPal
     IDesktopEntryPal? DesktopEntries { get; }
     IFilePermissionsPal? FilePermissions { get; }
     IPathPal? Path { get; }
+    IEnvironmentVariablePal? EnvironmentVariables => null;
     IFileAssociationPal? FileAssociations { get; }
     IServiceManagerPal? Services { get; }
     IProcessManagerPal Processes { get; }

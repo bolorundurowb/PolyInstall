@@ -19,14 +19,18 @@ public static class InstallFinalizer
         IReadOnlySet<string>? selectedFeatures)
     {
         var state = CreateState(manifest, installDirectory, payloadFiles, selectedFeatures);
+        FinalizeInstall(manifest, installDirectory, state);
+        return state;
+    }
 
+    internal static void FinalizeInstall(InstallManifest manifest, string installDirectory, InstallStateDocument state)
+    {
         InstallStateIo.WriteEmbeddedManifest(installDirectory, manifest);
-        InstallStateIo.WriteState(installDirectory, state);
 
         if (OperatingSystem.IsWindows())
             FinalizeWindowsInstall(manifest, installDirectory, state);
 
-        return state;
+        InstallStateIo.WriteState(installDirectory, state);
     }
 
     public static InstallStateDocument CreateState(

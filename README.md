@@ -33,6 +33,7 @@ For detailed guides, manifest reference, examples, CLI options, and troubleshoot
 ## Key features
 
 - **YAML manifests** — metadata, files, build targets, UI, services, and tasks in one file
+- **Managed environment variables on Windows** — set user or machine variables and restore their previous values on uninstall
 - **Cross-platform installers** — Windows (.exe), Linux (AppImage), and macOS (DMG)
 - **Service registration** — Windows services, Linux systemd units, and macOS launchd jobs
 - **Avalonia UI** — responsive installer wizard across desktop platforms

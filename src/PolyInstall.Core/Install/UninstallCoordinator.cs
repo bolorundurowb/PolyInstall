@@ -40,6 +40,13 @@ public static class UninstallCoordinator
 
         RemoveRegisteredServices(state.RegisteredServices, pal);
 
+        using (var environmentVariables = new EnvironmentVariableJournal(
+                   pal.EnvironmentVariables, state.EnvironmentVariables, InstallScopeHelper.IsMachineInstall(manifest)))
+        {
+            environmentVariables.Finish();
+            environmentVariables.Commit();
+        }
+
         if (state.AddedToPath is { Count: > 0 } && pal.Path is not null)
         {
             var scope = state.InstallScope.Equals("machine", StringComparison.OrdinalIgnoreCase)

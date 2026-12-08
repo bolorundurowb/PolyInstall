@@ -213,6 +213,123 @@ public class FeatureInstallFlowTests : IDisposable
         InstallBootstrap.SelectedFeatures.Must().BeEquivalentTo(["feat-a"]);
     }
 
+    [Theory]
+    [InlineData(false, false, false, "user")]
+    [InlineData(true, false, false, "user")]
+    [InlineData(true, true, false, "user")]
+    [InlineData(true, false, true, "user")]
+    [InlineData(true, false, false, "machine")]
+    public void Run_ShouldRevertManagedVariable_WhenUninstallingOrDeselectingFeature(
+        bool hadPreviousValue, bool editedAfterRepair, bool deselectFeature, string scope)
+    {
+        var sourceRoot = TestHelpers.NewTempDir();
+        var installRoot = TestHelpers.NewTempDir();
+        try
+        {
+            var manifest = BuildManifestWithFeatures();
+            manifest.Build.Windows = new WindowsBuildOptions { InstallScope = scope, RegisterArp = false };
+            var environment = new TestEnvironmentVariablePal();
+            var pal = new TestPal(installRoot) { EnvironmentVariables = environment };
+            var previous = hadPreviousValue ? new EnvironmentVariableValue("%USERPROFILE%\\tool", Expandable: true) : null;
+            environment.Write("SAMPLE_HOME", scope, previous);
+            manifest.Tasks = new TasksConfiguration
+            {
+                PreInstall = [SetEnvironmentVariable("SAMPLE_HOME", "initial", "feat-a", scope)],
+                PostInstall =
+                [
+                    SetEnvironmentVariable("sample_home", "{AppDir}", "feat-a", scope),
+                    SetEnvironmentVariable("SKIPPED", "unused", "feat-b"),
+                ],
+            };
+
+            InstallBootstrap.Init(manifest, sourceRoot, pal);
+            var options = new InstallOperationOptions
+            {
+                Manifest = manifest,
+                ExtractRoot = sourceRoot,
+                Destination = installRoot,
+                Pal = pal,
+            };
+
+            InstallCoordinator.Run(options);
+            InstallCoordinator.Run(options).Mode.Must().Be(InstallMode.Repair);
+            environment.Read("SAMPLE_HOME", scope).Must().Be(new EnvironmentVariableValue(installRoot));
+            (environment.Read("SKIPPED", "user") is null).Must().BeTrue();
+
+            var state = InstallStateIo.ReadState(installRoot);
+            state.EnvironmentVariables.Must().HaveCount(1);
+            var external = new EnvironmentVariableValue("changed externally");
+            if (editedAfterRepair)
+                environment.Write("SAMPLE_HOME", scope, external);
+
+            if (deselectFeature)
+            {
+                InstallBootstrap.SelectedFeatures = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "feat-b" };
+                InstallCoordinator.Run(options);
+                Equals(environment.Read("SAMPLE_HOME", scope), previous).Must().BeTrue();
+                state = InstallStateIo.ReadState(installRoot);
+            }
+
+            UninstallCoordinator.Run(state, InstallStateIo.ReadEmbeddedManifest(installRoot), pal,
+                Path.Combine(sourceRoot, "uninstall"), installRoot);
+
+            Equals(environment.Read("SAMPLE_HOME", scope), editedAfterRepair ? external : previous).Must().BeTrue();
+        }
+        finally
+        {
+            TestHelpers.TryDeleteDirectory(sourceRoot);
+            TestHelpers.TryDeleteDirectory(installRoot);
+        }
+    }
+
+    [Fact]
+    public void Run_ShouldRestorePreInstallVariable_WhenFileCopyIsCancelled()
+    {
+        var sourceRoot = TestHelpers.NewTempDir();
+        var installRoot = TestHelpers.NewTempDir();
+        using var cancellation = new CancellationTokenSource();
+        try
+        {
+            var manifest = BuildManifestWithFeatures();
+            manifest.Tasks = new TasksConfiguration { PreInstall = [SetEnvironmentVariable("SAMPLE_HOME", "{AppDir}", "feat-a")] };
+            var environment = new TestEnvironmentVariablePal();
+            var pal = new TestPal(installRoot) { EnvironmentVariables = environment };
+            var previous = new EnvironmentVariableValue("original");
+            environment.Write("SAMPLE_HOME", "user", previous);
+            InstallBootstrap.Init(manifest, sourceRoot, pal);
+            File.WriteAllText(Path.Combine(sourceRoot, "core.txt"), "payload");
+
+            Action run = () => InstallCoordinator.Run(new InstallOperationOptions
+            {
+                Manifest = manifest,
+                ExtractRoot = sourceRoot,
+                Destination = installRoot,
+                Pal = pal,
+                CancellationToken = cancellation.Token,
+                Progress = message =>
+                {
+                    if (message == "Copy file: core.txt")
+                        cancellation.Cancel();
+                },
+            });
+
+            run.Throws<OperationCanceledException>();
+            environment.Read("SAMPLE_HOME", "user").Must().Be(previous);
+        }
+        finally
+        {
+            TestHelpers.TryDeleteDirectory(sourceRoot);
+            TestHelpers.TryDeleteDirectory(installRoot);
+        }
+    }
+
+    private static InstallTask SetEnvironmentVariable(string name, string value, string feature, string scope = "user") => new()
+    {
+        Action = "set_environment_variable",
+        Features = [feature],
+        Parameters = new Dictionary<string, object?> { ["name"] = name, ["value"] = value, ["scope"] = scope },
+    };
+
     private static InstallManifest BuildManifestWithFeatures()
     {
         return new InstallManifest
@@ -252,10 +369,22 @@ public class FeatureInstallFlowTests : IDisposable
         public IDesktopEntryPal? DesktopEntries => null;
         public IFilePermissionsPal? FilePermissions => null;
         public IPathPal? Path => null;
+        public IEnvironmentVariablePal? EnvironmentVariables { get; init; }
         public IFileAssociationPal? FileAssociations => null;
         public IServiceManagerPal? Services => null;
         public IProcessManagerPal Processes { get; } = new NoOpProcessManagerPal();
         public IElevationPal Elevation { get; } = new NoOpElevationPal();
+    }
+
+    private sealed class TestEnvironmentVariablePal : IEnvironmentVariablePal
+    {
+        private readonly Dictionary<(string Name, string Scope), EnvironmentVariableValue?> values = [];
+
+        public EnvironmentVariableValue? Read(string name, string scope) =>
+            values.GetValueOrDefault((name.ToUpperInvariant(), scope.ToUpperInvariant()));
+
+        public void Write(string name, string scope, EnvironmentVariableValue? value) =>
+            values[(name.ToUpperInvariant(), scope.ToUpperInvariant())] = value;
     }
 
     private sealed class NoOpShortcutPal : IShortcutPal
