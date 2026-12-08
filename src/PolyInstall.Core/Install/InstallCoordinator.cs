@@ -18,6 +18,14 @@ public static class InstallCoordinator
 
         var existing = ResolveExistingInstall(options.Manifest, dest, options.ExistingInstall);
         var mode = ResolveMode(options.Manifest, existing);
+        using var environmentVariables = new EnvironmentVariableJournal(
+            options.Pal.EnvironmentVariables,
+            existing?.State?.EnvironmentVariables,
+            InstallScopeHelper.IsMachineInstall(options.Manifest),
+            EnvironmentVariableJournal.IsMachineScope(existing?.InstallScope),
+            EnvironmentVariableJournal.GetInstallationId(options.Manifest, dest));
+        environmentVariables.ValidateOwnership();
+
         var existedBefore = Directory.Exists(dest);
         using var copyJournal = mode == InstallMode.Install ? new InstallCopyJournal(options.Progress) : null;
 
@@ -33,11 +41,6 @@ public static class InstallCoordinator
 
         var selectedFeatures = ResolveSelectedFeatures(options.Manifest);
         var activeServices = ResolveActiveServices(options.Manifest, options.Pal, selectedFeatures);
-        using var environmentVariables = new EnvironmentVariableJournal(
-            options.Pal.EnvironmentVariables,
-            existing?.State?.EnvironmentVariables,
-            InstallScopeHelper.IsMachineInstall(options.Manifest),
-            EnvironmentVariableJournal.IsMachineScope(existing?.InstallScope));
 
         options.CancellationToken.ThrowIfCancellationRequested();
         options.Progress?.Invoke("Run pre-install tasks");

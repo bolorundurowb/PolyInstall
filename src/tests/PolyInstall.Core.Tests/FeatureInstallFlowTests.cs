@@ -323,6 +323,92 @@ public class FeatureInstallFlowTests : IDisposable
         }
     }
 
+    [Theory]
+    [InlineData("machine", "Could not verify")]
+    [InlineData("user", "Windows account that installed")]
+    public void Run_ShouldPreserveEnvironmentAndMetadata_WhenRollbackCannotBeTrusted(string scope, string message)
+    {
+        var sourceRoot = TestHelpers.NewTempDir();
+        var installRoot = TestHelpers.NewTempDir();
+        try
+        {
+            var manifest = BuildManifestWithFeatures();
+            manifest.Build.Windows = new WindowsBuildOptions { InstallScope = scope, RegisterArp = false };
+            manifest.Tasks = new TasksConfiguration { PostInstall = [SetEnvironmentVariable("SAMPLE_HOME", "{AppDir}", "feat-a", scope)] };
+            var environment = new TestEnvironmentVariablePal();
+            var pal = new TestPal(installRoot) { EnvironmentVariables = environment };
+            InstallBootstrap.Init(manifest, sourceRoot, pal);
+            var options = new InstallOperationOptions
+            {
+                Manifest = manifest,
+                ExtractRoot = sourceRoot,
+                Destination = installRoot,
+                Pal = pal,
+            };
+            InstallCoordinator.Run(options);
+
+            var state = InstallStateIo.ReadState(installRoot);
+            if (scope == "machine" && state.EnvironmentVariables is [var entry])
+            {
+                state.EnvironmentVariables = [entry with { PreviousValue = new EnvironmentVariableValue("unverified") }];
+                InstallStateIo.WriteState(installRoot, state);
+            }
+            else
+            {
+                environment.CurrentUserId = "different-user";
+            }
+
+            Action repair = () => InstallCoordinator.Run(options);
+            repair.Throws<InvalidOperationException>().WithMessageContaining(message);
+            Action uninstall = () => UninstallCoordinator.Run(state, manifest, pal, Path.Combine(sourceRoot, "uninstall"), installRoot);
+            uninstall.Throws<InvalidOperationException>().WithMessageContaining(message);
+            File.Exists(InstallStatePaths.InstallStatePath(installRoot)).Must().BeTrue();
+            environment.Read("SAMPLE_HOME", scope).Must().Be(new EnvironmentVariableValue(installRoot));
+        }
+        finally
+        {
+            TestHelpers.TryDeleteDirectory(sourceRoot);
+            TestHelpers.TryDeleteDirectory(installRoot);
+        }
+    }
+
+    [Fact]
+    public void Run_ShouldRestoreRegistryOwnership_WhenWritingInstallStateFails()
+    {
+        var sourceRoot = TestHelpers.NewTempDir();
+        var installRoot = TestHelpers.NewTempDir();
+        try
+        {
+            var manifest = BuildManifestWithFeatures();
+            manifest.Tasks = new TasksConfiguration { PostInstall = [SetEnvironmentVariable("SAMPLE_HOME", "{AppDir}", "feat-a")] };
+            var environment = new TestEnvironmentVariablePal();
+            var pal = new TestPal(installRoot) { EnvironmentVariables = environment };
+            var previous = new EnvironmentVariableValue("original");
+            environment.Write("SAMPLE_HOME", "user", previous);
+            InstallBootstrap.Init(manifest, sourceRoot, pal);
+            Directory.CreateDirectory(InstallStatePaths.InstallStatePath(installRoot));
+
+            var error = Record.Exception(() => InstallCoordinator.Run(new InstallOperationOptions
+            {
+                Manifest = manifest,
+                ExtractRoot = sourceRoot,
+                Destination = installRoot,
+                Pal = pal,
+            }));
+
+            (error is IOException or UnauthorizedAccessException).Must().BeTrue();
+            environment.Read("SAMPLE_HOME", "user").Must().Be(previous);
+            var installationId = EnvironmentVariableJournal.GetInstallationId(manifest, installRoot);
+            (environment.ReadOwnershipHash(installationId, "user") is null).Must().BeTrue();
+            File.Exists(InstallStatePaths.EmbeddedManifestPath(installRoot)).Must().BeFalse();
+        }
+        finally
+        {
+            TestHelpers.TryDeleteDirectory(sourceRoot);
+            TestHelpers.TryDeleteDirectory(installRoot);
+        }
+    }
+
     private static InstallTask SetEnvironmentVariable(string name, string value, string feature, string scope = "user") => new()
     {
         Action = "set_environment_variable",
@@ -379,12 +465,21 @@ public class FeatureInstallFlowTests : IDisposable
     private sealed class TestEnvironmentVariablePal : IEnvironmentVariablePal
     {
         private readonly Dictionary<(string Name, string Scope), EnvironmentVariableValue?> values = [];
+        private readonly Dictionary<(string InstallationId, string Scope, string? UserId), string?> ownershipHashes = [];
+
+        public string CurrentUserId { get; set; } = "installing-user";
 
         public EnvironmentVariableValue? Read(string name, string scope) =>
             values.GetValueOrDefault((name.ToUpperInvariant(), scope.ToUpperInvariant()));
 
         public void Write(string name, string scope, EnvironmentVariableValue? value) =>
             values[(name.ToUpperInvariant(), scope.ToUpperInvariant())] = value;
+
+        public string? ReadOwnershipHash(string installationId, string scope) =>
+            ownershipHashes.GetValueOrDefault((installationId, scope, scope == "user" ? CurrentUserId : null));
+
+        public void WriteOwnershipHash(string installationId, string scope, string? hash) =>
+            ownershipHashes[(installationId, scope, scope == "user" ? CurrentUserId : null)] = hash;
     }
 
     private sealed class NoOpShortcutPal : IShortcutPal

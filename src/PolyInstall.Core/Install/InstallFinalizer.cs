@@ -25,12 +25,10 @@ public static class InstallFinalizer
 
     internal static void FinalizeInstall(InstallManifest manifest, string installDirectory, InstallStateDocument state)
     {
-        InstallStateIo.WriteEmbeddedManifest(installDirectory, manifest);
-
         if (OperatingSystem.IsWindows())
             FinalizeWindowsInstall(manifest, installDirectory, state);
 
-        InstallStateIo.WriteState(installDirectory, state);
+        InstallStateIo.WriteInstallMetadata(installDirectory, manifest, state);
     }
 
     public static InstallStateDocument CreateState(

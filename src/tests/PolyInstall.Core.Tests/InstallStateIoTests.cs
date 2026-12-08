@@ -6,6 +6,37 @@ namespace PolyInstall.Core.Tests;
 
 public class InstallStateIoTests
 {
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void WriteInstallMetadata_ShouldRestorePreviousManifest_WhenWritingStateFails(bool previouslyInstalled)
+    {
+        var installRoot = TestHelpers.NewTempDir();
+        try
+        {
+            var original = TestHelpers.Manifest("Example", "1.0.0", "machine");
+            if (previouslyInstalled)
+                InstallStateIo.WriteEmbeddedManifest(installRoot, original);
+            Directory.CreateDirectory(InstallStatePaths.InstallStatePath(installRoot));
+            var update = TestHelpers.Manifest("Example", "2.0.0");
+
+            var error = Record.Exception(() => InstallStateIo.WriteInstallMetadata(installRoot, update, new InstallStateDocument()));
+
+            (error is IOException or UnauthorizedAccessException).Must().BeTrue();
+            File.Exists(InstallStatePaths.EmbeddedManifestPath(installRoot)).Must().Be(previouslyInstalled);
+            if (previouslyInstalled)
+            {
+                var manifest = InstallStateIo.ReadEmbeddedManifest(installRoot);
+                manifest.Metadata.Version.Must().Be("1.0.0");
+                InstallScopeHelper.IsMachineInstall(manifest).Must().BeTrue();
+            }
+        }
+        finally
+        {
+            TestHelpers.TryDeleteDirectory(installRoot);
+        }
+    }
+
     [Fact]
     public void WriteState_WithSelectedFeatures_RoundTrips()
     {

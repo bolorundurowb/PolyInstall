@@ -17,6 +17,10 @@ public static class UninstallCoordinator
         string? expectedInstallRoot = null)
     {
         var installRoot = ValidateAndResolveInstallRoot(state, manifest, expectedInstallRoot);
+        using var environmentVariables = new EnvironmentVariableJournal(
+            pal.EnvironmentVariables, state.EnvironmentVariables, InstallScopeHelper.IsMachineInstall(manifest),
+            installationId: EnvironmentVariableJournal.GetInstallationId(manifest, installRoot));
+        environmentVariables.ValidateOwnership();
 
         InstallBootstrap.Init(manifest, installRoot, pal);
         InstallBootstrap.InstallDirectory = installRoot;
@@ -40,12 +44,7 @@ public static class UninstallCoordinator
 
         RemoveRegisteredServices(state.RegisteredServices, pal);
 
-        using (var environmentVariables = new EnvironmentVariableJournal(
-                   pal.EnvironmentVariables, state.EnvironmentVariables, InstallScopeHelper.IsMachineInstall(manifest)))
-        {
-            environmentVariables.Finish();
-            environmentVariables.Commit();
-        }
+        environmentVariables.Finish();
 
         if (state.AddedToPath is { Count: > 0 } && pal.Path is not null)
         {
@@ -60,7 +59,9 @@ public static class UninstallCoordinator
         if (removesWindowsHost)
             UninstallPlatform.UnregisterWindowsInstall(state);
 
-        if (RemoveOwnedFiles(installRoot, state.PayloadFiles, runningExePath, removesWindowsHost))
+        var scheduleHostRemoval = RemoveOwnedFiles(installRoot, state.PayloadFiles, runningExePath, removesWindowsHost);
+        environmentVariables.Commit();
+        if (scheduleHostRemoval)
             UninstallPlatform.ScheduleWindowsHostRemoval(installRoot);
         else
             PartialInstallCleanup.TryDeleteEmptyDirectory(installRoot);

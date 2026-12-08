@@ -68,8 +68,16 @@ internal static class UninstallRunner
             return 1;
 
         var pal = new DefaultPolyInstallPal();
-        UninstallCoordinator.Run(state, manifest, pal, exe, installRoot);
-        return 0;
+        try
+        {
+            UninstallCoordinator.Run(state, manifest, pal, exe, installRoot);
+            return 0;
+        }
+        catch (InvalidOperationException ex)
+        {
+            Console.Error.WriteLine(ex.Message);
+            return 1;
+        }
     }
 
     private static string? ResolveInstallRoot(string? fromArgs, string hostExe)
