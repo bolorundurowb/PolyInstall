@@ -3154,6 +3154,7 @@ files:
           <p>
             The bundled Windows uninstaller restores the previous environment variable value or removes the variable
             if setup created it. If the variable changed since setup last wrote it, uninstall leaves it alone.
+            Use the same Windows account for setup, repair and uninstall when the product manages user-scope variables.
             PolyInstall saves the previous value in install state, so use this action for non-secret settings.
           </p>
 
@@ -3404,6 +3405,12 @@ files:
           </p>
 
           <div class="grid">
+            <div class="card">
+              <h3>Unreleased</h3>
+              <ul>
+                <li>Windows installers can set persistent user or machine environment variables with <code>set_environment_variable</code>. Uninstall restores the previous value if the installer still owns the current value.</li>
+              </ul>
+            </div>
             <div class="card">
               <h3>v2.3.0</h3>
               <ul>
