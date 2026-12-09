@@ -39,12 +39,20 @@ public static class InstallCoordinator
         options.OnInstallDirectoryPrepared?.Invoke(new InstallDirectoryPreparedInfo(dest, existedBefore, !existedBefore, mode));
         options.Progress?.Invoke(existedBefore ? $"Use existing folder: {dest}" : $"Create folder: {dest}");
 
+        var warnings = new List<string>();
+        void ReportWarning(string message)
+        {
+            warnings.Add(message);
+            options.Progress?.Invoke("Warning: " + message);
+        }
+
         var selectedFeatures = ResolveSelectedFeatures(options.Manifest);
         var activeServices = ResolveActiveServices(options.Manifest, options.Pal, selectedFeatures);
 
         options.CancellationToken.ThrowIfCancellationRequested();
         options.Progress?.Invoke("Run pre-install tasks");
-        TaskEngine.RunPhase(options.Manifest.Tasks?.PreInstall, options.Pal, selectedFeatures, environmentVariables);
+        TaskEngine.RunPhase(options.Manifest.Tasks?.PreInstall, options.Pal, selectedFeatures, environmentVariables,
+            reportWarning: ReportWarning, cancellationToken: options.CancellationToken);
         options.Progress?.Invoke("Pre-install tasks completed");
 
         options.CancellationToken.ThrowIfCancellationRequested();
@@ -88,7 +96,8 @@ public static class InstallCoordinator
         options.OnFinalising?.Invoke();
         copyJournal?.Commit();
         options.Progress?.Invoke("Run post-install tasks");
-        TaskEngine.RunPhase(options.Manifest.Tasks?.PostInstall, options.Pal, selectedFeatures, environmentVariables);
+        TaskEngine.RunPhase(options.Manifest.Tasks?.PostInstall, options.Pal, selectedFeatures, environmentVariables,
+            reportWarning: ReportWarning, cancellationToken: options.CancellationToken);
         options.Progress?.Invoke("Post-install tasks completed");
 
         if (options.Manifest.FileAssociations is { Count: > 0 } && options.Pal.FileAssociations is not null)
@@ -137,7 +146,7 @@ public static class InstallCoordinator
         if (OperatingSystem.IsWindows() && (options.Manifest.Build.Windows?.RegisterArp ?? true))
             options.Progress?.Invoke("Add/Remove Programs entry registered");
 
-        return new InstallOperationResult(dest, mode, existedBefore, !existedBefore, state);
+        return new InstallOperationResult(dest, mode, existedBefore, !existedBefore, state) { Warnings = warnings };
     }
 
     private static ExistingInstallInfo? ResolveExistingInstall(
@@ -360,7 +369,10 @@ public sealed record InstallOperationResult(
     InstallMode Mode,
     bool ExistedBefore,
     bool CreatedInstallDirectory,
-    InstallStateDocument State);
+    InstallStateDocument State)
+{
+    public IReadOnlyList<string> Warnings { get; init; } = [];
+}
 
 public enum InstallMode
 {

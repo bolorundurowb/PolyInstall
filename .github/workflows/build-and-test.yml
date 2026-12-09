@@ -95,6 +95,7 @@ jobs:
           token: ${{ secrets.CODECOV_TOKEN }}
           fail_ci_if_error: ${{ github.event_name == 'push' }}
           files: ./src/coverage/**/coverage.cobertura.xml
+          disable_search: true
           flags: unittests
           name: polyinstall-coverage-${{ matrix.rid }}
 

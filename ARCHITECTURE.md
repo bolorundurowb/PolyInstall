@@ -174,11 +174,13 @@ overwrote. Once copying finishes, setup completes post-install tasks, registrati
 
 `TaskEngine` runs manifest `tasks` phases (`pre_install`, `post_install`, `pre_uninstall`, `post_uninstall`). Each task has an `action`, optional `require` (OS predicates via `ConditionEvaluator`), optional `features` gating, and `parameters` with path placeholder expansion.
 
-Supported actions include `create_shortcut`, `write_registry`, `create_desktop_entry`, `set_permissions`, `add_to_path`, `set_environment_variable` and `file_association`. Platform-specific work is delegated to the PAL. `set_permissions` takes `mode` as an octal chmod value such as `755` or `0644`. `pre_uninstall` and `post_uninstall` accept only `file_association`. The validator reports any other action in those phases as `PI204`.
+Supported actions include `create_shortcut`, `write_registry`, `create_desktop_entry`, `set_permissions`, `add_to_path`, `set_environment_variable` and `file_association`, plus `check_prerequisite` for install phases. Platform-specific work is delegated to the PAL. `set_permissions` takes `mode` as an octal chmod value such as `755` or `0644`. `pre_uninstall` and `post_uninstall` accept only `file_association`. The validator reports any other action in those phases as `PI204`.
 
 `set_environment_variable` accepts a name, a value with path placeholders and an optional scope that defaults to user. Windows uses the registry. Linux and macOS write a marked, shell-quoted export to a user profile. Linux machine exports use individual `/etc/profile.d/*.sh` fragments and require root.
 
 Install state records the prior managed value and a hash of the value installed by PolyInstall. The PAL keeps a separate ownership hash in the registry on Windows and in a separate file in the user home or Linux machine profile directory on POSIX. User records are tied to the installing account. A claim per scope and variable prevents another installation from managing the same name, and a platform lock serialises changes to the scope through the journal. Update and repair keep the prior managed value while PolyInstall owns the current value. Removing the task on update or running the uninstall coordinator restores the prior managed value if the current value still matches. User profile assignments outside the managed export remain in place.
+
+Prerequisite checks use the existing OS predicate and feature gating. The PAL looks for a file or scans absolute PATH entries for an executable name without launching it. The coordinator sends warnings to the progress log and returns them for the wizard finish page. An explicit `on_failure: abort` is limited to `pre_install` and fails before the payload copy.
 
 ## Platform abstraction layer (PAL)
 

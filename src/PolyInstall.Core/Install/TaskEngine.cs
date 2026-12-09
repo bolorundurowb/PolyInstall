@@ -35,22 +35,26 @@ public static class TaskEngine
         IPolyInstallPal pal,
         IReadOnlySet<string>? selectedFeatures,
         EnvironmentVariableJournal environmentVariables,
-        bool isUninstall = false)
+        bool isUninstall = false,
+        Action<string>? reportWarning = null,
+        CancellationToken cancellationToken = default)
     {
         if (tasks is null)
             return;
         var features = selectedFeatures ?? InstallBootstrap.SelectedFeatures;
         foreach (var task in tasks)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (!ConditionEvaluator.Evaluate(task.Require))
                 continue;
             if (!FeatureFilter.IsActive(task.Features, features))
                 continue;
-            Dispatch(task, pal, environmentVariables, isUninstall);
+            Dispatch(task, pal, environmentVariables, isUninstall, reportWarning);
         }
     }
 
-    private static void Dispatch(InstallTask task, IPolyInstallPal pal, EnvironmentVariableJournal environmentVariables, bool isUninstall)
+    private static void Dispatch(InstallTask task, IPolyInstallPal pal, EnvironmentVariableJournal environmentVariables,
+        bool isUninstall, Action<string>? reportWarning)
     {
         var action = task.Action.Trim().ToLowerInvariant();
         var p = task.Parameters ?? new Dictionary<string, object?>();
@@ -117,6 +121,21 @@ public static class TaskEngine
                     GetString(p, "name"),
                     GetOptionalString(p, "scope") ?? "user",
                     Expand(GetString(p, "value"), pal));
+                break;
+            case "check_prerequisite":
+                if (isUninstall)
+                    throw new InvalidOperationException("Task action 'check_prerequisite' is install-only.");
+                var command = GetOptionalString(p, "command");
+                var found = command is null
+                    ? PrerequisitePal.FileExists(Expand(GetString(p, "path"), pal))
+                    : PrerequisitePal.CommandExists(command);
+                if (found)
+                    break;
+
+                var message = GetString(p, "message");
+                if (string.Equals(GetOptionalString(p, "on_failure"), "abort", StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidOperationException(message);
+                reportWarning?.Invoke(message);
                 break;
             case "file_association":
                 if (pal.FileAssociations is null)

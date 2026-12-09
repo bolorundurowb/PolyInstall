@@ -80,6 +80,12 @@ files:
 #         name: SAMPLE_APP_HOME
 #         value: "{AppDir}"
 #         scope: user
+# Optional prerequisite check. Add this entry to tasks.pre_install.
+# - action: check_prerequisite
+#   parameters:
+#     command: clang
+#     message: "Install Clang before using the sample's compilation tools."
+#     on_failure: warn
 # Optional background services/daemons. Services are registered after files are copied
 # and removed automatically during uninstall. Always add `require` so each entry only
 # runs on the intended platform.
