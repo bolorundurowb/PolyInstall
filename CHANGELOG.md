@@ -3,9 +3,6 @@
 ## 3.0.0
 
 - Build the self-contained CLI and installers with .NET 11.
-
-## 2.4.0
-
 - Add `check_prerequisite` to warn when a command or file is missing, or optionally stop setup before files are copied.
 - Use `set_environment_variable` to set persistent user environment variables on Windows, Linux and macOS. Machine scope is available on Windows and Linux. Repair and uninstall must run under the account that installed any user-scope variables.
 - Uninstall on Linux and macOS by running the original installer with `--uninstall --install-dir <absolute-directory>`. Uninstall and updates that remove an environment variable task clean up settings the installation still owns.
