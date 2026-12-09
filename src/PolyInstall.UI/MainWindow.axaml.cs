@@ -31,6 +31,7 @@ public partial class MainWindow : Window
     private bool _installInProgress;
     private bool _installTouchedDisk;
     private bool _installRan;
+    private IReadOnlyList<string> _installWarnings = [];
     private string? _activeInstallDirectory;
     private InstallMode _activeInstallMode = InstallMode.Install;
 
@@ -162,10 +163,13 @@ public partial class MainWindow : Window
             "destination" => BuildDestination(step, pal),
             "features" => BuildFeatures(),
             "progress" => BuildProgress(step),
-            "finish" => new TextBlock
+            "finish" => new ScrollViewer
             {
-                Text = BuildFinishText(),
-                TextWrapping = TextWrapping.Wrap,
+                Content = new TextBlock
+                {
+                    Text = BuildFinishText(),
+                    TextWrapping = TextWrapping.Wrap,
+                },
             },
             _ => new TextBlock { Text = $"Unknown step type: {step.Type}" },
         };
@@ -294,17 +298,20 @@ public partial class MainWindow : Window
             : $"Update {manifest.Metadata.Name} from {existing.DisplayVersion} to {manifest.Metadata.Version}.\nExisting installation:\n{existing.InstallLocation}";
     }
 
-    private static string BuildFinishText()
+    private string BuildFinishText()
     {
         if (InstallBootstrap.InstallDirectory is null)
             return "Installation was not run.";
 
-        return InstallBootstrap.SelectedInstallMode switch
+        var text = InstallBootstrap.SelectedInstallMode switch
         {
             InstallMode.Update => $"Updated to:\n{InstallBootstrap.InstallDirectory}",
             InstallMode.Repair => $"Repaired installation at:\n{InstallBootstrap.InstallDirectory}",
             _ => $"Installed to:\n{InstallBootstrap.InstallDirectory}",
         };
+        return _installWarnings.Count == 0
+            ? text
+            : text + "\n\nPrerequisite warnings\n" + string.Join("\n", _installWarnings);
     }
 
     private Control BuildEula(WizardStep step)
@@ -595,6 +602,7 @@ public partial class MainWindow : Window
                     _progressBar.IsIndeterminate = false;
                     _progressBar.Value = 100;
                 }
+                _installWarnings = result.Warnings;
                 _installRan = true;
                 NextButton.IsEnabled = true;
                 BackButton.IsEnabled = false;

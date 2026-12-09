@@ -7,6 +7,39 @@ namespace PolyInstall.Core.Build.Tests;
 public class ManifestSemanticValidatorTests
 {
     [Theory]
+    [InlineData("pre_install", "clang", null, "Install Clang.", null, null)]
+    [InlineData("pre_install", null, "{AppDir}/tool", "Install the tool.", "abort", null)]
+    [InlineData("post_install", null, "/usr/bin/clang", "Install Clang.", "warn", null)]
+    [InlineData("pre_install", "clang --version", null, "Install Clang.", null, "PI210")]
+    [InlineData("pre_install", "clang", "/usr/bin/clang", "Install Clang.", null, "PI210")]
+    [InlineData("pre_install", null, "{AppDir}/../tool", "Install Clang.", null, "PI210")]
+    [InlineData("pre_install", "clang", null, "", null, "PI211")]
+    [InlineData("post_install", "clang", null, "Install Clang.", "abort", "PI212")]
+    [InlineData("pre_uninstall", "clang", null, "Install Clang.", null, "PI204")]
+    public void ValidateResult_ShouldValidatePrerequisite_WhenManifestDeclaresCheck(
+        string phase, string? command, string? path, string message, string? onFailure, string? diagnostic)
+    {
+        var manifest = CreateBaseManifest("user");
+        var parameters = new Dictionary<string, object?> { ["message"] = message };
+        if (command is not null)
+            parameters.Add("command", command);
+        if (path is not null)
+            parameters.Add("path", path);
+        if (onFailure is not null)
+            parameters.Add("on_failure", onFailure);
+        var task = new InstallTask { Action = "check_prerequisite", Parameters = parameters };
+        manifest.Tasks = phase switch
+        {
+            "pre_install" => new TasksConfiguration { PreInstall = [task] },
+            "post_install" => new TasksConfiguration { PostInstall = [task] },
+            _ => new TasksConfiguration { PreUninstall = [task] },
+        };
+
+        var result = ManifestSemanticValidator.ValidateResult(EnvironmentSubstitution.ApplyToManifest(manifest));
+        result.Diagnostics.Select(entry => entry.Code).Must().BeEquivalentTo(diagnostic is null ? [] : [diagnostic]);
+    }
+
+    [Theory]
     [InlineData("os.isWindows", "SAMPLE_HOME", "{AppDir}", null, "user", false, null)]
     [InlineData("os.is_windows", "SAMPLE_HOME", "", "machine", "machine", false, null)]
     [InlineData(null, "SAMPLE_HOME", "{AppDir}", null, "user", false, "PI205")]

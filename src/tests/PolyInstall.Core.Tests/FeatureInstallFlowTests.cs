@@ -38,6 +38,73 @@ public class FeatureInstallFlowTests : IDisposable
         try { return getter(); } catch { return null; }
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Run_ShouldReportMissingPrerequisite_WhenCheckFails(bool abort)
+    {
+        var source = TestHelpers.NewTempDir();
+        var destination = TestHelpers.NewTempDir();
+        try
+        {
+            CheckPrerequisiteInstall(source, destination, abort);
+        }
+        finally
+        {
+            TestHelpers.TryDeleteDirectory(source);
+            TestHelpers.TryDeleteDirectory(destination);
+        }
+    }
+
+    private static void CheckPrerequisiteInstall(string source, string destination, bool abort)
+    {
+        File.WriteAllText(Path.Combine(source, "core.txt"), "payload");
+        var manifest = BuildManifestWithFeatures();
+        manifest.Tasks = new TasksConfiguration
+        {
+            PreInstall = [CheckFile("{AppDir}/missing", "Install the prerequisite.", abort ? "abort" : "warn")],
+            PostInstall =
+            [
+                CheckFile("{AppDir}/core.txt", "The copied file should exist.", "warn"),
+                CheckFile("{AppDir}/missing", "An unselected feature should skip this check.", "warn", ["feat-b"]),
+            ],
+        };
+        var pal = new TestPal(destination);
+        InstallBootstrap.Init(manifest, source, pal);
+        InstallBootstrap.SelectedFeatures = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "feat-a" };
+        var progress = new List<string>();
+        var options = new InstallOperationOptions
+        {
+            Manifest = manifest,
+            ExtractRoot = source,
+            Destination = destination,
+            Pal = pal,
+            Progress = progress.Add,
+        };
+
+        var copiedFile = Path.Combine(destination, "core.txt");
+        if (abort)
+        {
+            Action install = () => InstallCoordinator.Run(options);
+            install.Throws<InvalidOperationException>().WithMessageContaining("Install the prerequisite.");
+            File.Exists(copiedFile).Must().BeFalse();
+            return;
+        }
+
+        var result = InstallCoordinator.Run(options);
+        File.Exists(copiedFile).Must().BeTrue();
+        result.Warnings.Must().BeEquivalentTo(["Install the prerequisite."]);
+        progress.Where(entry => entry.StartsWith("Warning:", StringComparison.Ordinal)).Must()
+            .BeEquivalentTo(["Warning: Install the prerequisite."]);
+    }
+
+    private static InstallTask CheckFile(string path, string message, string onFailure, List<string>? features = null) => new()
+    {
+        Action = "check_prerequisite",
+        Features = features,
+        Parameters = new() { ["path"] = path, ["message"] = message, ["on_failure"] = onFailure },
+    };
+
     [Fact]
     public void InstallCoordinator_Run_CopiesOnlySelectedFeatureFiles_AndPersistsSelection()
     {

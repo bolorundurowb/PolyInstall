@@ -14,14 +14,14 @@ public sealed class TasksConfiguration
 
     [Description(
         "Tasks that run at the very start of uninstall, before the Add/Remove Programs entry is removed and before any installed files are deleted from disk. " +
-        "Installed files are still fully accessible here.")]
+        "Installed files are still fully accessible here. Only file_association tasks are allowed.")]
     public List<InstallTask>? PreUninstall { get; set; }
 
     [Description(
         "Tasks that run after pre_uninstall tasks — but STILL BEFORE files are deleted from disk and BEFORE the " +
         "Add/Remove Programs entry is removed. Despite its name, post_uninstall does not execute after the " +
         "installation has been cleaned up. Both pre_uninstall and post_uninstall run while installed files are " +
-        "still present. Use post_uninstall for tasks that must follow pre_uninstall sequentially (e.g., stopping " +
+        "still present. Only file_association tasks are allowed. Use post_uninstall for tasks that must follow pre_uninstall sequentially (e.g., stopping " +
         "a service before removing its config) rather than for tasks that need the install tree to be gone.")]
     public List<InstallTask>? PostUninstall { get; set; }
 }
@@ -38,7 +38,7 @@ public sealed class InstallTask
     [Description(
         "The action to perform. One of: create_shortcut, write_registry (Windows only), " +
         "create_desktop_entry (Linux only), set_permissions (Linux/macOS only), add_to_path, " +
-        "set_environment_variable (Windows only), file_association.")]
+        "set_environment_variable (Windows only), check_prerequisite (install phases only), file_association.")]
     public string Action { get; set; } = "";
 
     [Description("Key/value map of parameters for the chosen action. Keys are snake_case strings.")]

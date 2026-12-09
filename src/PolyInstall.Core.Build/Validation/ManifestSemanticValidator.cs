@@ -536,6 +536,8 @@ public static class ManifestSemanticValidator
                 ValidateAddToPath(task, prefix, isUserScope, errors);
             else if (task.Action.Equals("set_environment_variable", StringComparison.OrdinalIgnoreCase))
                 ValidateEnvironmentVariable(task, prefix, isUserScope, errors);
+            else if (task.Action.Equals("check_prerequisite", StringComparison.OrdinalIgnoreCase))
+                ValidatePrerequisite(task, prefix, phase, errors);
             else if (task.Action.Equals("file_association", StringComparison.OrdinalIgnoreCase))
                 ValidateFileAssociation(task, prefix, errors);
             else
@@ -796,6 +798,44 @@ public static class ManifestSemanticValidator
         }
     }
 
+    private static void ValidatePrerequisite(InstallTask task, string prefix, string phase, List<ManifestDiagnostic> errors)
+    {
+        var parameters = task.Parameters;
+        var command = ReadTaskString(parameters?.GetValueOrDefault("command"));
+        var path = ReadTaskString(parameters?.GetValueOrDefault("path"));
+        var hasCommand = parameters?.ContainsKey("command") == true;
+        var hasPath = parameters?.ContainsKey("path") == true;
+        if (hasCommand == hasPath)
+            Add(errors, "PI210", $"{prefix}: check_prerequisite needs exactly one of command or path.", prefix,
+                "Provide a command name or a file path.");
+        else if (hasCommand && (string.IsNullOrWhiteSpace(command) || command is "." or ".."
+            || !command.All(character => char.IsAsciiLetterOrDigit(character) || character is '.' or '_' or '-' or '+')))
+            Add(errors, "PI210", $"{prefix}: command must be a bare executable name.", prefix,
+                "Use a name such as clang or link.exe without arguments or directory separators.");
+        else if (hasPath && (string.IsNullOrWhiteSpace(path) || path.Any(char.IsControl)
+            || path.Split('/', '\\').Contains("..", StringComparer.Ordinal)
+            || !(path.StartsWith('/') || path.StartsWith("\\\\", StringComparison.Ordinal)
+                || (path.Length >= 3 && char.IsAsciiLetter(path[0]) && path[1] == ':' && path[2] is '/' or '\\')
+                || new[] { "{AppDir}", "{ProgramFiles}", "{LocalAppData}", "{UserHome}", "{Desktop}" }
+                    .Any(token => path.StartsWith(token + "/", StringComparison.OrdinalIgnoreCase)
+                        || path.StartsWith(token + "\\", StringComparison.OrdinalIgnoreCase)))))
+            Add(errors, "PI210", $"{prefix}: path must identify a file by absolute path or an installer path placeholder.", prefix,
+                "Use a path such as /usr/bin/clang or {AppDir}/tool, with no '..' segments.");
+
+        var message = ReadTaskString(parameters?.GetValueOrDefault("message"));
+        if (string.IsNullOrWhiteSpace(message) || message.Any(char.IsControl))
+            Add(errors, "PI211", $"{prefix}: check_prerequisite needs a single-line message.", prefix,
+                "Describe the prerequisite and how the user can install it.");
+
+        if (parameters?.ContainsKey("on_failure") == true)
+        {
+            var onFailure = ReadTaskString(parameters.GetValueOrDefault("on_failure"));
+            if (onFailure is null || !IsOneOf(onFailure, "warn", "abort") || (IsOneOf(onFailure, "abort") && phase != "pre_install"))
+                Add(errors, "PI212", $"{prefix}: use on_failure 'warn', or use 'abort' in pre_install.", prefix,
+                    "Move a blocking check to pre_install or use on_failure warn.");
+        }
+    }
+
     private static void ValidateEnvironmentVariable(InstallTask task, string prefix, bool isUserScope, List<ManifestDiagnostic> errors)
     {
         var require = task.Require?.Trim();
@@ -804,18 +844,18 @@ public static class ManifestSemanticValidator
             Add(errors, "PI205", $"{prefix}: set_environment_variable runs only on Windows.", prefix,
                 "Set require to os.isWindows.");
 
-        var name = ReadString(task.Parameters?.GetValueOrDefault("name"));
+        var name = ReadTaskString(task.Parameters?.GetValueOrDefault("name"));
         if (string.IsNullOrWhiteSpace(name) || name.Equals("Path", StringComparison.OrdinalIgnoreCase)
             || name.Any(c => c == '=' || char.IsControl(c)))
             Add(errors, "PI206", $"{prefix}: set_environment_variable requires a valid variable name other than PATH.", prefix,
                 "Supply a name without equals signs or control characters. Use add_to_path for PATH.");
 
-        if (ReadString(task.Parameters?.GetValueOrDefault("value")) is not { } value || value.Contains('\0'))
+        if (ReadTaskString(task.Parameters?.GetValueOrDefault("value")) is not { } value || value.Contains('\0'))
             Add(errors, "PI207", $"{prefix}: set_environment_variable requires a value without NUL characters.", prefix,
                 "Provide a value such as '{AppDir}', or an empty string.");
 
         var scopeParameter = task.Parameters?.GetValueOrDefault("scope");
-        var scope = scopeParameter is null ? "user" : ReadString(scopeParameter);
+        var scope = scopeParameter is null ? "user" : ReadTaskString(scopeParameter);
         if (scope is null || !IsOneOf(scope, "user", "machine"))
             Add(errors, "PI208", $"{prefix}: set_environment_variable has an invalid scope.", prefix,
                 "Set scope to user or machine.");
@@ -823,13 +863,14 @@ public static class ManifestSemanticValidator
             Add(errors, "PI209", $"{prefix}: set_environment_variable with machine scope requires a machine install.", prefix,
                 "Set build.windows.install_scope to machine or use scope user.");
 
-        static string? ReadString(object? parameter) => parameter switch
-        {
-            string text => text,
-            JsonElement { ValueKind: JsonValueKind.String } json => json.GetString(),
-            _ => null,
-        };
     }
+
+    private static string? ReadTaskString(object? parameter) => parameter switch
+    {
+        string text => text,
+        JsonElement { ValueKind: JsonValueKind.String } json => json.GetString(),
+        _ => null,
+    };
 
     private static void ValidateFileAssociation(InstallTask task, string prefix, List<ManifestDiagnostic> errors)
     {
