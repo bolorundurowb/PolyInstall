@@ -732,7 +732,7 @@
   <div class="page-shell">
     <section class="hero" id="top">
       <div>
-        <span class="eyebrow">Current release: v2.3.0</span>
+        <span class="eyebrow">Documentation for PolyInstall 3.0.0</span>
         <h1>Build native-feeling installers from one YAML manifest.</h1>
         <p class="hero-copy">
           PolyInstall is a cross-platform installer builder for teams that want predictable packaging without maintaining
@@ -772,8 +772,8 @@ polyinstall build manifest.yaml --base .
 
     <section class="stats-grid" aria-label="Project highlights">
       <div class="stat">
-        <strong>2.3.0</strong>
-        <span>Current stable release.</span>
+        <strong>3.0.0</strong>
+        <span>Source version covered by this guide.</span>
       </div>
       <div class="stat">
         <strong>Any payload</strong>
@@ -819,7 +819,7 @@ polyinstall build manifest.yaml --base .
 
           <div class="callout">
             <strong>Current project state</strong>
-            The repository is at <code>v2.3.0</code> and uses Avalonia 12 for the installer wizard. The release pipeline
+            This documentation covers source version <code>3.0.0</code> and uses Avalonia 12 for the installer wizard. The release pipeline
             publishes self-contained CLI zips for <code>win-x64</code>, <code>linux-x64</code>, and
             <code>osx-arm64</code>. Each CLI zip carries the wizard stub, the silent stub, and (on Windows) the uninstall
             stub for its own RID; separate <code>stubs-&lt;rid&gt;</code> archives are available when you need to build
@@ -845,19 +845,8 @@ polyinstall build manifest.yaml --base .
           </p>
 
           <div class="callout">
-            <strong>What's new in v2.3.0</strong>
-            <ul style="margin: 0.5rem 0 0; padding-left: 1.2rem;">
-              <li><a href="#silent-installs">Silent installs</a>: set <code>ui.mode: silent</code> to build with a UI-less
-                stub that is about 9 MB smaller, or pass <code>--silent</code> to any wizard installer. Unattended runs
-                support <code>--install-dir</code>, <code>--features</code>, <code>--accept-eula</code>,
-                <code>--close-apps</code>, <code>--log</code>, and documented exit codes.</li>
-              <li>Windows elevation for silent installs now waits for the elevated child and forwards its exit code.</li>
-              <li>Cancelling a fresh install (wizard or silent) offers or runs a cleanup of the partially copied files.</li>
-              <li>SVG logos are converted to PNG at build time, so the installer stub no longer carries an SVG renderer.</li>
-              <li>macOS stubs are thinned to a single CPU architecture, making <code>osx-*</code> installers smaller.</li>
-              <li>Validation can now emit warnings (<code>warning[PIxxx]</code>) as well as errors; warnings do not fail a build.</li>
-            </ul>
-            <p style="margin-top: 0.6rem;">See <a href="#release-notes">release notes</a> for v2.2.0, v2.1.1, and earlier changes.</p>
+            <strong>Changes in PolyInstall 3.0.0</strong>
+            <p>Check prerequisites before copying files, manage persistent environment variables across all three platforms, and uninstall with the original installer on Linux and macOS. See the <a href="#release-notes">release notes</a> for details.</p>
           </div>
 
           <div class="grid three">
@@ -957,7 +946,7 @@ polyinstall build manifest.yaml --base .
             <div class="card">
               <h3>For source builds</h3>
               <ul>
-                <li>.NET SDK 10.x, aligned with the repository target framework. This is only needed to build PolyInstall itself, never to build or run your installers.</li>
+                <li>.NET SDK 11.x, aligned with the repository target framework. This is only needed to build PolyInstall itself, never to build or run your installers.</li>
                 <li>Git for cloning and contributing.</li>
                 <li><code>lipo</code> (macOS) or <code>llvm-lipo</code> (Linux) when publishing <code>osx-*</code> wizard stubs, so native libraries are thinned to one architecture. Without it, thinning is skipped and the stub is larger.</li>
               </ul>
@@ -1426,7 +1415,7 @@ tasks:
           <div class="callout">
             <strong>Uninstall phases are not install phases</strong>
             <code>create_shortcut</code>, <code>write_registry</code>, <code>create_desktop_entry</code>,
-            <code>set_permissions</code>, <code>add_to_path</code> and <code>set_environment_variable</code> are not valid in
+            <code>set_permissions</code>, <code>add_to_path</code>, <code>set_environment_variable</code> and <code>check_prerequisite</code> are not valid in
             <code>pre_uninstall</code> or <code>post_uninstall</code>. <code>polyinstall validate</code> reports
             <code>PI204</code>. Only <code>file_association</code> is valid there. Uninstall automatically cleans up
             files, services, PATH entries, managed environment variables and associations.
@@ -3075,7 +3064,7 @@ files:
               <tr>
                 <td><code>action</code></td>
                 <td>string</td>
-                <td>Task action to run. Supported actions are <code>create_shortcut</code>, <code>write_registry</code>, <code>create_desktop_entry</code>, <code>set_permissions</code>, <code>add_to_path</code>, <code>set_environment_variable</code> and <code>file_association</code>. Unknown actions fail with <code>PI160</code>.</td>
+                <td>Task action to run. Supported actions are <code>create_shortcut</code>, <code>write_registry</code>, <code>create_desktop_entry</code>, <code>set_permissions</code>, <code>add_to_path</code>, <code>set_environment_variable</code>, <code>check_prerequisite</code> and <code>file_association</code>. Unknown actions fail with <code>PI160</code>.</td>
                 <td>Choose the action first, then fill <code>parameters</code> with the keys that action expects. In uninstall phases, only <code>file_association</code> is valid.</td>
               </tr>
               <tr>
@@ -3135,6 +3124,12 @@ files:
                 <td>Add an installed CLI or tool directory to PATH. Machine scope requires <code>build.windows.install_scope: machine</code>. Entries are recorded and removed on uninstall.</td>
               </tr>
               <tr>
+                <td><code>check_prerequisite</code></td>
+                <td>Windows, Linux, macOS</td>
+                <td>Exactly one of <code>command</code> or <code>path</code>, a single-line <code>message</code>, and optional <code>on_failure</code>.</td>
+                <td>Check for a prerequisite in <code>pre_install</code> or <code>post_install</code>. The default <code>warn</code> writes the message to the log and wizard finish page. Use <code>abort</code> in <code>pre_install</code> to stop before copying payload files.</td>
+              </tr>
+              <tr>
                 <td><code>set_environment_variable</code></td>
                 <td>Windows and Linux (user and machine), macOS (user)</td>
                 <td><code>name</code>, <code>value</code> (supports path placeholders) and optional <code>scope</code> (<code>user</code> by default or <code>machine</code>).</td>
@@ -3148,6 +3143,21 @@ files:
               </tr>
             </tbody>
           </table>
+
+          <p>
+            A prerequisite <code>command</code> is a bare executable name such as <code>clang</code> or <code>link.exe</code>.
+            Setup searches absolute PATH entries and never launches the command. Windows uses <code>PATHEXT</code>.
+            Linux and macOS check executable permission bits. A prerequisite <code>path</code> checks that a file exists,
+            accepts absolute paths and installer placeholders, and rejects <code>..</code> segments.
+            Use <code>require</code> or <code>features</code> to limit checks to the relevant platform or component.
+          </p>
+          <pre><code>tasks:
+  pre_install:
+    - action: check_prerequisite
+      parameters:
+        command: clang
+        message: "Install Clang before using the compiler tools."
+        on_failure: warn</code></pre>
 
           <p>
             Uninstall restores the previous managed environment variable value or removes the setting if setup created it.
@@ -3209,6 +3219,7 @@ files:
               <tr><td><code>PI197</code>–<code>PI202</code></td><td><code>file_association</code> task</td><td>No OS predicate; missing or undotted <code>extension</code>; missing <code>description</code> or <code>command</code>; missing <code>bundle_path</code> on macOS.</td></tr>
               <tr><td><code>PI204</code></td><td>tasks</td><td>An action other than <code>file_association</code> appears in <code>pre_uninstall</code> or <code>post_uninstall</code>.</td></tr>
               <tr><td><code>PI205</code>–<code>PI209</code></td><td><code>set_environment_variable</code></td><td>Missing or unsupported machine-scope condition, invalid name or value, invalid scope, or machine scope in a user-scope install.</td></tr>
+              <tr><td><code>PI210</code>–<code>PI212</code></td><td><code>check_prerequisite</code></td><td>Invalid command or path, missing or invalid message, or invalid failure policy for the phase.</td></tr>
             </tbody>
           </table>
         </section>
@@ -3403,9 +3414,16 @@ files:
 
           <div class="grid">
             <div class="card">
-              <h3>Unreleased</h3>
+              <h3>v3.0.0</h3>
               <ul>
-                <li>Use <code>set_environment_variable</code> for persistent user variables on Windows, Linux and macOS, or machine variables on Windows and Linux. An update that removes the task clears its managed setting if it still matches what the installer set. Uninstall also performs this cleanup.</li>
+                <li>Build the self-contained CLI and installers with .NET 11.</li>
+                <li>Use <code>check_prerequisite</code> to warn when a command or file is missing or to stop setup before copying payload files.</li>
+                <li>Set persistent user environment variables on Windows, Linux and macOS. Windows and Linux also support machine scope. Use the original account for repair or uninstall when setup manages user-scope variables.</li>
+                <li>On Linux and macOS, uninstall with the original installer and <code>--uninstall --install-dir &lt;absolute-directory&gt;</code>. Uninstall and updates that remove an environment variable task clean up settings the installation still owns.</li>
+                <li>Uninstall preserves unrelated files and retains payload files from legacy installations that lack a file inventory.</li>
+                <li>Cancelling a fresh installation during file copying restores overwritten files and removes newly copied files.</li>
+                <li>Signing settings stay on the build host, and each install metadata file is written atomically.</li>
+                <li>Feature payload paths match by exact spelling, including case.</li>
               </ul>
             </div>
             <div class="card">
@@ -3529,7 +3547,7 @@ dotnet run --project src/PolyInstall.Cli/PolyInstall.Cli.csproj -- build example
       <p>
         PolyInstall documentation page styled from the embedded logo palette:
         ink <code>#0e1116</code>, plum <code>#6C0450</code>, paper <code>#f5f3ee</code>, and rule <code>#d8d4c8</code>.
-        Last reviewed against source version <code>2.3.0</code> on 19 Oct 2026.
+        Last reviewed against source version <code>3.0.0</code> on 9 Dec 2026.
       </p>
     </footer>
   </div>
