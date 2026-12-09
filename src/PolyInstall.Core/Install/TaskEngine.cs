@@ -23,6 +23,20 @@ public static class TaskEngine
         IReadOnlySet<string>? selectedFeatures,
         bool isUninstall = false)
     {
+        ArgumentNullException.ThrowIfNull(pal);
+        using var environmentVariables = new EnvironmentVariableJournal(
+            pal.EnvironmentVariables, previous: null, InstallBootstrap.Manifest is { } manifest && InstallScopeHelper.IsMachineInstall(manifest));
+        RunPhase(tasks, pal, selectedFeatures, environmentVariables, isUninstall);
+        environmentVariables.Commit();
+    }
+
+    internal static void RunPhase(
+        IEnumerable<InstallTask>? tasks,
+        IPolyInstallPal pal,
+        IReadOnlySet<string>? selectedFeatures,
+        EnvironmentVariableJournal environmentVariables,
+        bool isUninstall = false)
+    {
         if (tasks is null)
             return;
         var features = selectedFeatures ?? InstallBootstrap.SelectedFeatures;
@@ -32,11 +46,11 @@ public static class TaskEngine
                 continue;
             if (!FeatureFilter.IsActive(task.Features, features))
                 continue;
-            Dispatch(task, pal, isUninstall);
+            Dispatch(task, pal, environmentVariables, isUninstall);
         }
     }
 
-    private static void Dispatch(InstallTask task, IPolyInstallPal pal, bool isUninstall)
+    private static void Dispatch(InstallTask task, IPolyInstallPal pal, EnvironmentVariableJournal environmentVariables, bool isUninstall)
     {
         var action = task.Action.Trim().ToLowerInvariant();
         var p = task.Parameters ?? new Dictionary<string, object?>();
@@ -95,6 +109,14 @@ public static class TaskEngine
                 var pathValue = Expand(GetStringOrDefault(p, "path", InstallBootstrap.InstallDirectory ?? ""), pal);
                 var pathScope = GetOptionalString(p, "scope") ?? "user";
                 pal.Path.AddToPath(pathValue, pathScope);
+                break;
+            case "set_environment_variable":
+                if (isUninstall)
+                    throw new InvalidOperationException("Task action 'set_environment_variable' is install-only. Uninstall restores environment variables automatically.");
+                environmentVariables.Set(
+                    GetString(p, "name"),
+                    GetOptionalString(p, "scope") ?? "user",
+                    Expand(GetString(p, "value"), pal));
                 break;
             case "file_association":
                 if (pal.FileAssociations is null)

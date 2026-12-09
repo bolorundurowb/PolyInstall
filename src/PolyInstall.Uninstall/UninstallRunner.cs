@@ -61,15 +61,23 @@ internal static class UninstallRunner
             return 1;
         }
 
-        if (ShouldRelaunchElevated(state) && RelaunchElevated(exe, Environment.GetCommandLineArgs().Skip(1)))
-            return 0;
+        if (ShouldRelaunchElevated(state, manifest))
+            return RelaunchElevated(exe, Environment.GetCommandLineArgs().Skip(1)) ? 0 : 1;
 
         if (!cmd.Quiet && !WindowsUninstallPrompt.Confirm(state.DisplayName))
             return 1;
 
         var pal = new DefaultPolyInstallPal();
-        UninstallCoordinator.Run(state, manifest, pal, exe, installRoot);
-        return 0;
+        try
+        {
+            UninstallCoordinator.Run(state, manifest, pal, exe, installRoot);
+            return 0;
+        }
+        catch (InvalidOperationException ex)
+        {
+            Console.Error.WriteLine(ex.Message);
+            return 1;
+        }
     }
 
     private static string? ResolveInstallRoot(string? fromArgs, string hostExe)
@@ -84,26 +92,32 @@ internal static class UninstallRunner
         return null;
     }
 
-    private static bool ShouldRelaunchElevated(InstallStateDocument state)
+    private static bool ShouldRelaunchElevated(InstallStateDocument state, InstallManifest manifest)
     {
-        return OperatingSystem.IsWindows()
-               && state.RegisteredServices?.Any(s =>
-                   s.Platform.Equals("windows", StringComparison.OrdinalIgnoreCase)
-                   && s.Scope.Equals("system", StringComparison.OrdinalIgnoreCase)) == true
-               && !IsWindowsAdministrator();
+        if (!OperatingSystem.IsWindows())
+            return false;
+
+        var hasMachineVariables = InstallScopeHelper.IsMachineInstall(manifest)
+            && state.EnvironmentVariables?.Any(v => string.Equals(v?.Scope, "machine", StringComparison.OrdinalIgnoreCase)) == true;
+        var hasSystemServices = state.RegisteredServices?.Any(s =>
+            s.Platform.Equals("windows", StringComparison.OrdinalIgnoreCase)
+            && s.Scope.Equals("system", StringComparison.OrdinalIgnoreCase)) == true;
+        return (hasMachineVariables || hasSystemServices) && !IsWindowsAdministrator();
     }
 
     private static bool RelaunchElevated(string exe, IEnumerable<string> args)
     {
         try
         {
-            Process.Start(new ProcessStartInfo
+            var startInfo = new ProcessStartInfo
             {
                 FileName = exe,
-                Arguments = JoinArguments(args),
                 UseShellExecute = true,
                 Verb = "runas",
-            });
+            };
+            foreach (var arg in args)
+                startInfo.ArgumentList.Add(arg);
+            Process.Start(startInfo);
             return true;
         }
         catch (Win32Exception ex) when (ex.NativeErrorCode == 1223)
@@ -118,17 +132,5 @@ internal static class UninstallRunner
         using var wi = WindowsIdentity.GetCurrent();
         var wp = new WindowsPrincipal(wi);
         return wp.IsInRole(WindowsBuiltInRole.Administrator);
-    }
-
-    private static string JoinArguments(IEnumerable<string> args) => string.Join(" ", args.Select(QuoteArgument));
-
-    private static string QuoteArgument(string arg)
-    {
-        if (arg.Length == 0)
-            return "\"\"";
-        if (!arg.Any(char.IsWhiteSpace) && !arg.Contains('"'))
-            return arg;
-
-        return "\"" + arg.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\"";
     }
 }

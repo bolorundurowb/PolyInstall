@@ -1,3 +1,4 @@
+using System.Text.Json;
 using PolyInstall.Build;
 using PolyInstall.Manifest;
 
@@ -519,7 +520,7 @@ public static class ManifestSemanticValidator
                 Add(errors, "PI204",
                     $"{prefix}: '{task.Action}' is not valid in {phase}. Only file_association may run during uninstall.",
                     prefix,
-                    "Remove this task. Files, services, PATH entries, and associations are removed automatically.");
+                    "Remove this task. Uninstall automatically cleans up files, services, PATH entries, associations, and managed environment variables.");
                 continue;
             }
 
@@ -533,6 +534,8 @@ public static class ManifestSemanticValidator
                 ValidateSetPermissions(task, prefix, errors);
             else if (task.Action.Equals("add_to_path", StringComparison.OrdinalIgnoreCase))
                 ValidateAddToPath(task, prefix, isUserScope, errors);
+            else if (task.Action.Equals("set_environment_variable", StringComparison.OrdinalIgnoreCase))
+                ValidateEnvironmentVariable(task, prefix, isUserScope, errors);
             else if (task.Action.Equals("file_association", StringComparison.OrdinalIgnoreCase))
                 ValidateFileAssociation(task, prefix, errors);
             else
@@ -791,6 +794,41 @@ public static class ManifestSemanticValidator
                 prefix,
                 "Set install_scope to machine, or use PATH scope 'user'.");
         }
+    }
+
+    private static void ValidateEnvironmentVariable(InstallTask task, string prefix, bool isUserScope, List<ManifestDiagnostic> errors)
+    {
+        var require = task.Require?.Trim();
+        if (!string.Equals(require, "os.isWindows", StringComparison.OrdinalIgnoreCase)
+            && !string.Equals(require, "os.is_windows", StringComparison.OrdinalIgnoreCase))
+            Add(errors, "PI205", $"{prefix}: set_environment_variable runs only on Windows.", prefix,
+                "Set require to os.isWindows.");
+
+        var name = ReadString(task.Parameters?.GetValueOrDefault("name"));
+        if (string.IsNullOrWhiteSpace(name) || name.Equals("Path", StringComparison.OrdinalIgnoreCase)
+            || name.Any(c => c == '=' || char.IsControl(c)))
+            Add(errors, "PI206", $"{prefix}: set_environment_variable requires a valid variable name other than PATH.", prefix,
+                "Supply a name without equals signs or control characters. Use add_to_path for PATH.");
+
+        if (ReadString(task.Parameters?.GetValueOrDefault("value")) is not { } value || value.Contains('\0'))
+            Add(errors, "PI207", $"{prefix}: set_environment_variable requires a value without NUL characters.", prefix,
+                "Provide a value such as '{AppDir}', or an empty string.");
+
+        var scopeParameter = task.Parameters?.GetValueOrDefault("scope");
+        var scope = scopeParameter is null ? "user" : ReadString(scopeParameter);
+        if (scope is null || !IsOneOf(scope, "user", "machine"))
+            Add(errors, "PI208", $"{prefix}: set_environment_variable has an invalid scope.", prefix,
+                "Set scope to user or machine.");
+        else if (isUserScope && scope.Equals("machine", StringComparison.OrdinalIgnoreCase))
+            Add(errors, "PI209", $"{prefix}: set_environment_variable with machine scope requires a machine install.", prefix,
+                "Set build.windows.install_scope to machine or use scope user.");
+
+        static string? ReadString(object? parameter) => parameter switch
+        {
+            string text => text,
+            JsonElement { ValueKind: JsonValueKind.String } json => json.GetString(),
+            _ => null,
+        };
     }
 
     private static void ValidateFileAssociation(InstallTask task, string prefix, List<ManifestDiagnostic> errors)

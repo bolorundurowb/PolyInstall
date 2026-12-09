@@ -37,7 +37,8 @@ public sealed class InstallTask
 
     [Description(
         "The action to perform. One of: create_shortcut, write_registry (Windows only), " +
-        "create_desktop_entry (Linux only), set_permissions (Linux/macOS only), add_to_path, file_association.")]
+        "create_desktop_entry (Linux only), set_permissions (Linux/macOS only), add_to_path, " +
+        "set_environment_variable (Windows only), file_association.")]
     public string Action { get; set; } = "";
 
     [Description("Key/value map of parameters for the chosen action. Keys are snake_case strings.")]

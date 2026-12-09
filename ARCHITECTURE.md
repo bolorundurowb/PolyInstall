@@ -174,7 +174,9 @@ overwrote. Once copying finishes, setup completes post-install tasks, registrati
 
 `TaskEngine` runs manifest `tasks` phases (`pre_install`, `post_install`, `pre_uninstall`, `post_uninstall`). Each task has an `action`, optional `require` (OS predicates via `ConditionEvaluator`), optional `features` gating, and `parameters` with path placeholder expansion.
 
-Supported actions include `create_shortcut`, `write_registry`, `create_desktop_entry`, `set_permissions`, `add_to_path`, `file_association`. Platform-specific work is delegated to the PAL. `set_permissions` takes `mode` as an octal chmod value such as `755` or `0644`. `pre_uninstall` and `post_uninstall` accept only `file_association`; `validate` reports any other action there as `PI204`.
+Supported actions include `create_shortcut`, `write_registry`, `create_desktop_entry`, `set_permissions`, `add_to_path`, `set_environment_variable` and `file_association`. Platform-specific work is delegated to the PAL. `set_permissions` takes `mode` as an octal chmod value such as `755` or `0644`. `pre_uninstall` and `post_uninstall` accept only `file_association`. The validator reports any other action in those phases as `PI204`.
+
+`set_environment_variable` requires `require: os.isWindows` and accepts a `name`, a `value` with path placeholders and an optional `scope` that defaults to `user`. Machine scope requires a machine install. The Windows PAL writes the persistent registry value and broadcasts the change. Install state records the prior value and a hash of the value installed by PolyInstall. The PAL stores a separate ownership hash in the registry, under the installing account for user-scope data and under the administrator-controlled machine hive for machine-scope data. Setup and uninstall verify those records before using them. User-scope records are bound to the Windows account that installed them. Update and repair keep the prior value while PolyInstall still owns the current value. Uninstall or removal of the task restores the prior value only if the current value still matches what PolyInstall set.
 
 ## Platform abstraction layer (PAL)
 
@@ -189,6 +191,7 @@ Supported actions include `create_shortcut`, `write_registry`, `create_desktop_e
 | File associations | `WindowsFileAssociationPal` | `LinuxFileAssociationPal` | `MacOsFileAssociationPal` |
 | Services | `WindowsServiceManagerPal` (`sc.exe`) | `LinuxSystemdServiceManagerPal` | `MacOsLaunchdServiceManagerPal` |
 | PATH | `PathPal` | `PathPal` | `PathPal` |
+| Environment variables | `WindowsEnvironmentVariablePal` | — | — |
 | Elevation | `WindowsElevationPal` (UAC `runas`) | `PosixElevationPal` (detect root; no auto-sudo) | `PosixElevationPal` |
 
 `DefaultPolyInstallPal` wires implementations based on `OperatingSystem` checks. Path placeholders (`{AppDir}`, `{ProgramFiles}`, `{LocalAppData}`, `{UserHome}`, `{Desktop}`) are expanded via `InstallPathResolver` / PAL `AppDir`. `{LocalAppData}` resolves to .NET's local application-data directory (and falls back to the user home directory when unavailable).
@@ -199,7 +202,7 @@ After a successful install or update, PolyInstall writes under `<install-dir>/.p
 
 | File | Purpose |
 |------|---------|
-| `install-state.json` | Product id, version, install location, scope, payload file list, selected features, registered services, PATH additions, ARP key path |
+| `install-state.json` | Product id, version, install location, scope, payload file list, selected features, registered services, PATH additions, managed environment variables, ARP key path |
 | `embedded-manifest.json` | Runtime manifest JSON for uninstall and future updates |
 | `tools/PolyInstall.Uninstall.exe` | Bundled uninstall host (Windows, when ARP enabled) |
 
@@ -212,8 +215,8 @@ Each JSON file is written to a temporary sibling and then atomically replaced.
 
 1. Parse `--uninstall` / `--quiet` / optional `--install-location`.
 2. Read state and embedded manifest from `.polyinstall/`.
-3. Relaunch elevated if system-scope Windows services were registered.
-4. `UninstallCoordinator.Run` — uninstall tasks, unregister associations, stop/remove services, remove PATH entries,
+3. Relaunch elevated if system-scope Windows services or machine-scope environment variables were registered.
+4. `UninstallCoordinator.Run` — uninstall tasks, unregister associations, stop/remove services, restore environment variables, remove PATH entries,
    unregister from Add/Remove Programs, and delete recorded payload and installer files. Remove the install directory
    only if it is empty. If a legacy install has no file inventory, retain its payload files.
 

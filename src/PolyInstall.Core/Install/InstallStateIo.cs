@@ -17,7 +17,41 @@ public static class InstallStateIo
         WriteAtomically(installRoot, InstallStatePaths.InstallStateFileName, state, InstallJsonContext.Default.InstallStateDocument);
     }
 
-    private static void WriteAtomically<T>(string installRoot, string fileName, T value, JsonTypeInfo<T> typeInfo)
+    internal static void WriteInstallMetadata(string installRoot, InstallManifest manifest, InstallStateDocument state)
+    {
+        var manifestPath = InstallStatePaths.EmbeddedManifestPath(installRoot);
+        var backupPath = Path.Combine(InstallStatePaths.PolyDir(installRoot), Path.GetRandomFileName());
+        WriteAtomically(installRoot, InstallStatePaths.EmbeddedManifestFileName, manifest,
+            InstallJsonContext.Default.InstallManifest, backupPath);
+        try
+        {
+            WriteState(installRoot, state);
+        }
+        catch
+        {
+            if (File.Exists(backupPath))
+                File.Move(backupPath, manifestPath, overwrite: true);
+            else
+                File.Delete(manifestPath);
+            throw;
+        }
+
+        try
+        {
+            File.Delete(backupPath);
+        }
+        catch (IOException)
+        {
+            // The state and manifest have committed. A locked backup must not trigger rollback.
+        }
+        catch (UnauthorizedAccessException)
+        {
+            // The state and manifest have committed. Backup removal is best effort.
+        }
+    }
+
+    private static void WriteAtomically<T>(
+        string installRoot, string fileName, T value, JsonTypeInfo<T> typeInfo, string? backupPath = null)
     {
         var directory = InstallStatePaths.PolyDir(installRoot);
         Directory.CreateDirectory(directory);
@@ -33,7 +67,7 @@ public static class InstallStateIo
 
             var destinationPath = Path.Combine(directory, fileName);
             if (File.Exists(destinationPath))
-                File.Replace(temporaryPath, destinationPath, destinationBackupFileName: null);
+                File.Replace(temporaryPath, destinationPath, backupPath);
             else
                 File.Move(temporaryPath, destinationPath);
         }

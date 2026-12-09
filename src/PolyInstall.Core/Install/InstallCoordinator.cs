@@ -18,6 +18,14 @@ public static class InstallCoordinator
 
         var existing = ResolveExistingInstall(options.Manifest, dest, options.ExistingInstall);
         var mode = ResolveMode(options.Manifest, existing);
+        using var environmentVariables = new EnvironmentVariableJournal(
+            options.Pal.EnvironmentVariables,
+            existing?.State?.EnvironmentVariables,
+            InstallScopeHelper.IsMachineInstall(options.Manifest),
+            EnvironmentVariableJournal.IsMachineScope(existing?.InstallScope),
+            EnvironmentVariableJournal.GetInstallationId(options.Manifest, dest));
+        environmentVariables.ValidateOwnership();
+
         var existedBefore = Directory.Exists(dest);
         using var copyJournal = mode == InstallMode.Install ? new InstallCopyJournal(options.Progress) : null;
 
@@ -36,7 +44,7 @@ public static class InstallCoordinator
 
         options.CancellationToken.ThrowIfCancellationRequested();
         options.Progress?.Invoke("Run pre-install tasks");
-        TaskEngine.RunPhase(options.Manifest.Tasks?.PreInstall, options.Pal, selectedFeatures);
+        TaskEngine.RunPhase(options.Manifest.Tasks?.PreInstall, options.Pal, selectedFeatures, environmentVariables);
         options.Progress?.Invoke("Pre-install tasks completed");
 
         options.CancellationToken.ThrowIfCancellationRequested();
@@ -80,7 +88,7 @@ public static class InstallCoordinator
         options.OnFinalising?.Invoke();
         copyJournal?.Commit();
         options.Progress?.Invoke("Run post-install tasks");
-        TaskEngine.RunPhase(options.Manifest.Tasks?.PostInstall, options.Pal, selectedFeatures);
+        TaskEngine.RunPhase(options.Manifest.Tasks?.PostInstall, options.Pal, selectedFeatures, environmentVariables);
         options.Progress?.Invoke("Post-install tasks completed");
 
         if (options.Manifest.FileAssociations is { Count: > 0 } && options.Pal.FileAssociations is not null)
@@ -99,13 +107,12 @@ public static class InstallCoordinator
         var registeredServices = InstallServices(activeServices, options.Pal, options.Progress);
 
         options.Progress?.Invoke("Write install metadata");
-        var state = InstallFinalizer.FinalizeInstall(
+        var state = InstallFinalizer.CreateState(
             options.Manifest,
             dest,
             installedPayloadFiles,
             selectedFeatures);
 
-        var stateUpdated = false;
         if (registeredServices.Count > 0)
         {
             state.RegisteredServices = registeredServices
@@ -113,18 +120,17 @@ public static class InstallCoordinator
                 .ThenBy(s => s.Scope, StringComparer.OrdinalIgnoreCase)
                 .ThenBy(s => s.Name, StringComparer.OrdinalIgnoreCase)
                 .ToList();
-            stateUpdated = true;
         }
 
         if (options.Pal.Path is { AddedPaths.Count: > 0 } pathPal)
         {
             state.AddedToPath = pathPal.AddedPaths.Select(a => a.Path).ToList();
-            stateUpdated = true;
             options.Progress?.Invoke("PATH entries recorded");
         }
 
-        if (stateUpdated)
-            InstallStateIo.WriteState(dest, state);
+        state.EnvironmentVariables = environmentVariables.Finish();
+        InstallFinalizer.FinalizeInstall(options.Manifest, dest, state);
+        environmentVariables.Commit();
 
         options.Progress?.Invoke("Install metadata written");
 

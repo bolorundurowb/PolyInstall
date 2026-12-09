@@ -6,6 +6,39 @@ namespace PolyInstall.Core.Build.Tests;
 
 public class ManifestSemanticValidatorTests
 {
+    [Theory]
+    [InlineData("os.isWindows", "SAMPLE_HOME", "{AppDir}", null, "user", false, null)]
+    [InlineData("os.is_windows", "SAMPLE_HOME", "", "machine", "machine", false, null)]
+    [InlineData(null, "SAMPLE_HOME", "{AppDir}", null, "user", false, "PI205")]
+    [InlineData("os.isLinux", "SAMPLE_HOME", "{AppDir}", null, "user", false, "PI205")]
+    [InlineData("os.isWindows", "Path", "{AppDir}", null, "user", false, "PI206")]
+    [InlineData("os.isWindows", "INVALID=NAME", "{AppDir}", null, "user", false, "PI206")]
+    [InlineData("os.isWindows", "SAMPLE_HOME", null, null, "user", false, "PI207")]
+    [InlineData("os.isWindows", "SAMPLE_HOME", "{AppDir}", "system", "user", false, "PI208")]
+    [InlineData("os.isWindows", "SAMPLE_HOME", "{AppDir}", "machine", "user", false, "PI209")]
+    [InlineData("os.isWindows", "SAMPLE_HOME", "{AppDir}", "user", "user", true, "PI204")]
+    public void ValidateResult_ShouldValidateEnvironmentVariableTask_WhenManifestDeclaresAction(
+        string? require, string name, string? value, string? scope, string installScope, bool uninstall, string? diagnostic)
+    {
+        var manifest = CreateBaseManifest(installScope);
+        var task = new InstallTask
+        {
+            Action = "set_environment_variable",
+            Require = require,
+            Parameters = new Dictionary<string, object?> { ["name"] = name, ["value"] = value, ["scope"] = scope },
+        };
+        manifest.Tasks = uninstall
+            ? new TasksConfiguration { PreUninstall = [task] }
+            : new TasksConfiguration { PostInstall = [task] };
+
+        foreach (var input in new[] { manifest, EnvironmentSubstitution.ApplyToManifest(manifest) })
+        {
+            var result = ManifestSemanticValidator.ValidateResult(input);
+            result.IsValid.Must().Be(diagnostic is null);
+            result.Diagnostics.Select(d => d.Code).Must().BeEquivalentTo(diagnostic is null ? [] : [diagnostic]);
+        }
+    }
+
     [Fact]
     public void Validate_UserScopeWithHklmRegistry_Throws()
     {

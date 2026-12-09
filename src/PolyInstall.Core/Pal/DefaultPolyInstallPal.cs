@@ -18,6 +18,7 @@ public sealed class DefaultPolyInstallPal : IPolyInstallPal
                 : "/usr/local";
         Shortcuts = new DefaultShortcutPal();
         Registry = OperatingSystem.IsWindows() ? new WindowsRegistryPal() : null;
+        EnvironmentVariables = OperatingSystem.IsWindows() ? new WindowsEnvironmentVariablePal() : null;
         DesktopEntries = OperatingSystem.IsLinux() ? new LinuxDesktopEntryPal() : null;
         FilePermissions = OperatingSystem.IsLinux() || OperatingSystem.IsMacOS() ? new PosixFilePermissionsPal() : null;
         FileAssociations = OperatingSystem.IsWindows()
@@ -50,6 +51,7 @@ public sealed class DefaultPolyInstallPal : IPolyInstallPal
     public string Desktop { get; }
     public IShortcutPal Shortcuts { get; }
     public IRegistryPal? Registry { get; }
+    public IEnvironmentVariablePal? EnvironmentVariables { get; }
     public IDesktopEntryPal? DesktopEntries { get; }
     public IFilePermissionsPal? FilePermissions { get; }
     public IFileAssociationPal? FileAssociations { get; }

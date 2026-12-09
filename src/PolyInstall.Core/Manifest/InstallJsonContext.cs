@@ -16,6 +16,7 @@ namespace PolyInstall.Manifest;
 [JsonSerializable(typeof(InstallStateDocument))]
 [JsonSerializable(typeof(FileAssociationBackup))]
 [JsonSerializable(typeof(RegisteredServiceInfo))]
+[JsonSerializable(typeof(InstalledEnvironmentVariable[]))]
 [JsonSerializable(typeof(JsonElement))]
 internal sealed partial class InstallJsonContext : JsonSerializerContext
 {
