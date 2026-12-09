@@ -6,7 +6,7 @@ This guide covers contributor workflow: prerequisites, build, test, and pull req
 
 ## Development prerequisites
 
-- .NET SDK 10.x
+- .NET SDK 11.x
 - Git
 - Optional: Linux/macOS tooling if you are validating platform packaging end-to-end:
   - Linux AppImage packaging needs `mksquashfs` (`squashfs-tools`)

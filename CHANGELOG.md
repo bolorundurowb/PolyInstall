@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.0.0
+
+- Build the self-contained CLI and installers with .NET 11.
+
 ## 2.4.0
 
 - Add `check_prerequisite` to warn when a command or file is missing, or optionally stop setup before files are copied.
