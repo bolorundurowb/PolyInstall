@@ -10,6 +10,14 @@ namespace PolyInstall.Core.Tests;
 public class TaskEngineTests
 {
     [Fact]
+    public void RunPhase_ShouldRejectPrerequisiteCheck_WhenUninstalling()
+    {
+        var task = new InstallTask { Action = "check_prerequisite" };
+        Action run = () => TaskEngine.RunPhase([task], new DefaultPolyInstallPal(), isUninstall: true);
+        run.Throws<InvalidOperationException>().WithMessageContaining("install-only");
+    }
+
+    [Fact]
     public void RunPhase_WhenRequireEmpty_CreatesShortcut()
     {
         var s = Path.DirectorySeparatorChar;

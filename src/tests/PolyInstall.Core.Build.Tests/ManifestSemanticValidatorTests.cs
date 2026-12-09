@@ -16,6 +16,16 @@ public class ManifestSemanticValidatorTests
     [InlineData("pre_install", "clang", null, "", null, "PI211")]
     [InlineData("post_install", "clang", null, "Install Clang.", "abort", "PI212")]
     [InlineData("pre_uninstall", "clang", null, "Install Clang.", null, "PI204")]
+    [InlineData("pre_install", null, null, "Install Clang.", null, "PI210")]
+    [InlineData("pre_install", "", null, "Install Clang.", null, "PI210")]
+    [InlineData("pre_install", "..", null, "Install Clang.", null, "PI210")]
+    [InlineData("pre_install", null, "", "Install Clang.", null, "PI210")]
+    [InlineData("pre_install", null, "bin/clang", "Install Clang.", null, "PI210")]
+    [InlineData("pre_install", null, "{UserHome}\\bin\\clang", "Install Clang.", null, null)]
+    [InlineData("pre_install", null, "C:\\LLVM\\bin\\clang.exe", "Install Clang.", null, null)]
+    [InlineData("pre_install", null, "\\\\server\\tools\\clang.exe", "Install Clang.", null, null)]
+    [InlineData("pre_install", "clang", null, "First line\nSecond line", null, "PI211")]
+    [InlineData("pre_install", "clang", null, "Install Clang.", "ignore", "PI212")]
     public void ValidateResult_ShouldValidatePrerequisite_WhenManifestDeclaresCheck(
         string phase, string? command, string? path, string message, string? onFailure, string? diagnostic)
     {
