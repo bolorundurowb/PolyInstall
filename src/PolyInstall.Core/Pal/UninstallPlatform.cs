@@ -6,6 +6,8 @@ namespace PolyInstall.Pal;
 
 internal static class UninstallPlatform
 {
+    public static bool SupportsInstallerUninstall => OperatingSystem.IsLinux() || OperatingSystem.IsMacOS();
+
     public static StringComparison PathComparison =>
         OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
 

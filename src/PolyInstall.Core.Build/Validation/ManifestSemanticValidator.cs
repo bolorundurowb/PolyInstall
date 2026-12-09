@@ -838,11 +838,9 @@ public static class ManifestSemanticValidator
 
     private static void ValidateEnvironmentVariable(InstallTask task, string prefix, bool isUserScope, List<ManifestDiagnostic> errors)
     {
-        var require = task.Require?.Trim();
-        if (!string.Equals(require, "os.isWindows", StringComparison.OrdinalIgnoreCase)
-            && !string.Equals(require, "os.is_windows", StringComparison.OrdinalIgnoreCase))
-            Add(errors, "PI205", $"{prefix}: set_environment_variable runs only on Windows.", prefix,
-                "Set require to os.isWindows.");
+        var require = task.Require?.Trim().ToLowerInvariant();
+        var windows = require is "os.iswindows" or "os.is_windows";
+        var linux = require is "os.islinux" or "os.is_linux";
 
         var name = ReadTaskString(task.Parameters?.GetValueOrDefault("name"));
         if (string.IsNullOrWhiteSpace(name) || name.Equals("Path", StringComparison.OrdinalIgnoreCase)
@@ -850,9 +848,17 @@ public static class ManifestSemanticValidator
             Add(errors, "PI206", $"{prefix}: set_environment_variable requires a valid variable name other than PATH.", prefix,
                 "Supply a name without equals signs or control characters. Use add_to_path for PATH.");
 
+        else if (!windows && (!(char.IsAsciiLetter(name[0]) || name[0] == '_')
+            || !name.All(character => char.IsAsciiLetterOrDigit(character) || character == '_')))
+            Add(errors, "PI206", $"{prefix}: set_environment_variable requires a valid shell variable name.", prefix,
+                "Use ASCII letters, digits and underscores, starting with a letter or underscore.");
+
         if (ReadTaskString(task.Parameters?.GetValueOrDefault("value")) is not { } value || value.Contains('\0'))
             Add(errors, "PI207", $"{prefix}: set_environment_variable requires a value without NUL characters.", prefix,
                 "Provide a value such as '{AppDir}', or an empty string.");
+        else if (!windows && (value.Contains('\r') || value.Contains('\n')))
+            Add(errors, "PI207", $"{prefix}: set_environment_variable requires a single-line value on Linux and macOS.", prefix,
+                "Remove the line breaks from the value.");
 
         var scopeParameter = task.Parameters?.GetValueOrDefault("scope");
         var scope = scopeParameter is null ? "user" : ReadTaskString(scopeParameter);
@@ -863,6 +869,9 @@ public static class ManifestSemanticValidator
             Add(errors, "PI209", $"{prefix}: set_environment_variable with machine scope requires a machine install.", prefix,
                 "Set build.windows.install_scope to machine or use scope user.");
 
+        if (string.Equals(scope, "machine", StringComparison.OrdinalIgnoreCase) && !windows && !linux)
+            Add(errors, "PI205", $"{prefix}: set_environment_variable with machine scope requires a Windows or Linux condition.", prefix,
+                "Set require to os.isWindows or os.isLinux, or use scope user for macOS.");
     }
 
     private static string? ReadTaskString(object? parameter) => parameter switch

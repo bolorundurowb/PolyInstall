@@ -71,12 +71,11 @@ files:
     include:
       - "docs/**/*"
     features: [docs]
-# Optional Windows environment variable. The bundled uninstaller restores the previous value
-# or removes the variable if setup created it. Use add_to_path for PATH entries.
+# Optional user environment variable on Windows, Linux and macOS.
+# On Linux and macOS, open a new shell that reads the updated profile. Use add_to_path for PATH entries.
 # tasks:
 #   post_install:
 #     - action: set_environment_variable
-#       require: os.isWindows
 #       parameters:
 #         name: SAMPLE_APP_HOME
 #         value: "{AppDir}"

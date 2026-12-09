@@ -176,7 +176,9 @@ overwrote. Once copying finishes, setup completes post-install tasks, registrati
 
 Supported actions include `create_shortcut`, `write_registry`, `create_desktop_entry`, `set_permissions`, `add_to_path`, `set_environment_variable` and `file_association`, plus `check_prerequisite` for install phases. Platform-specific work is delegated to the PAL. `set_permissions` takes `mode` as an octal chmod value such as `755` or `0644`. `pre_uninstall` and `post_uninstall` accept only `file_association`. The validator reports any other action in those phases as `PI204`.
 
-`set_environment_variable` requires `require: os.isWindows` and accepts a `name`, a `value` with path placeholders and an optional `scope` that defaults to `user`. Machine scope requires a machine install. The Windows PAL writes the persistent registry value and broadcasts the change. Install state records the prior value and a hash of the value installed by PolyInstall. The PAL stores a separate ownership hash in the registry, under the installing account for user-scope data and under the administrator-controlled machine hive for machine-scope data. Setup and uninstall verify those records before using them. User-scope records are bound to the Windows account that installed them. Update and repair keep the prior value while PolyInstall still owns the current value. Uninstall or removal of the task restores the prior value only if the current value still matches what PolyInstall set.
+`set_environment_variable` accepts a name, a value with path placeholders and an optional scope that defaults to user. Windows uses the registry. Linux and macOS write a marked, shell-quoted export to a user profile. Linux machine exports use individual `/etc/profile.d/*.sh` fragments and require root.
+
+Install state records the prior managed value and a hash of the value installed by PolyInstall. The PAL keeps a separate ownership hash in the registry on Windows and in a separate file in the user home or Linux machine profile directory on POSIX. User records are tied to the installing account. A claim per scope and variable prevents another installation from managing the same name, and a platform lock serialises changes to the scope through the journal. Update and repair keep the prior managed value while PolyInstall owns the current value. Removing the task on update or running the uninstall coordinator restores the prior managed value if the current value still matches. User profile assignments outside the managed export remain in place.
 
 Prerequisite checks use the existing OS predicate and feature gating. The PAL looks for a file or scans absolute PATH entries for an executable name without launching it. The coordinator sends warnings to the progress log and returns them for the wizard finish page. An explicit `on_failure: abort` is limited to `pre_install` and fails before the payload copy.
 
@@ -193,7 +195,7 @@ Prerequisite checks use the existing OS predicate and feature gating. The PAL lo
 | File associations | `WindowsFileAssociationPal` | `LinuxFileAssociationPal` | `MacOsFileAssociationPal` |
 | Services | `WindowsServiceManagerPal` (`sc.exe`) | `LinuxSystemdServiceManagerPal` | `MacOsLaunchdServiceManagerPal` |
 | PATH | `PathPal` | `PathPal` | `PathPal` |
-| Environment variables | `WindowsEnvironmentVariablePal` | — | — |
+| Environment variables | `WindowsEnvironmentVariablePal` | `PosixEnvironmentVariablePal` (user and machine) | `PosixEnvironmentVariablePal` (user) |
 | Elevation | `WindowsElevationPal` (UAC `runas`) | `PosixElevationPal` (detect root; no auto-sudo) | `PosixElevationPal` |
 
 `DefaultPolyInstallPal` wires implementations based on `OperatingSystem` checks. Path placeholders (`{AppDir}`, `{ProgramFiles}`, `{LocalAppData}`, `{UserHome}`, `{Desktop}`) are expanded via `InstallPathResolver` / PAL `AppDir`. `{LocalAppData}` resolves to .NET's local application-data directory (and falls back to the user home directory when unavailable).
@@ -222,7 +224,7 @@ Each JSON file is written to a temporary sibling and then atomically replaced.
    unregister from Add/Remove Programs, and delete recorded payload and installer files. Remove the install directory
    only if it is empty. If a legacy install has no file inventory, retain its payload files.
 
-The self-extracting **installer** stub does not implement `--uninstall`.
+On Linux and macOS the wizard and silent installer stubs accept `--uninstall --install-dir <absolute-directory>`. They read the original bundle manifest without extracting the payload, check the installed version and scope, and invoke the same coordinator. Windows uses the separate uninstall host.
 
 ## Stub publishing
 

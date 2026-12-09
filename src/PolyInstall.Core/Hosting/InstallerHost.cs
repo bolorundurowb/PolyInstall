@@ -132,6 +132,46 @@ public static class InstallerHost
             cancellationToken);
     }
 
+    public static int RunUninstall(string[] args)
+    {
+        try
+        {
+            if (!UninstallPlatform.SupportsInstallerUninstall)
+                throw new PlatformNotSupportedException("On Windows, run the installed Uninstall.exe.");
+            if (args.Length != 3 || !SilentInstallOptions.TryParse(args[1..], out var options, out _)
+                || options.InstallDir is not { } directory)
+            {
+                Console.Error.WriteLine("Usage: <installer> --uninstall --install-dir <absolute directory>");
+                return SilentExitCodes.InvalidArguments;
+            }
+
+            var exe = Environment.ProcessPath
+                      ?? throw new InvalidOperationException("Cannot resolve host executable path.");
+            var manifest = InstallBundleReader.ReadManifestFromSeekableFile(exe);
+            var state = InstallStateIo.ReadState(directory);
+            if (!string.Equals(state.DisplayVersion, manifest.Metadata.Version, StringComparison.Ordinal)
+                || !string.Equals(state.InstallScope, InstallScopeHelper.GetInstallScope(manifest), StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("Use the installer matching the installed version and scope.");
+
+            var pal = new DefaultPolyInstallPal();
+            if (!pal.Elevation.IsElevated && (state.EnvironmentVariables?.Any(entry =>
+                    EnvironmentVariableJournal.IsMachineScope(entry?.Scope)) == true
+                || state.RegisteredServices?.Any(service => service.Scope is "system" or "machine") == true))
+            {
+                Console.Error.WriteLine("Run this uninstall as root to remove machine environment variables or system services.");
+                return SilentExitCodes.ElevationRequired;
+            }
+
+            UninstallCoordinator.Run(state, manifest, pal, exe, directory);
+            return SilentExitCodes.Success;
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine("error: " + ex.Message);
+            return SilentExitCodes.UnexpectedError;
+        }
+    }
+
     public static void TryDeleteFile(string path)
     {
         try
