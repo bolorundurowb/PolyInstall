@@ -33,7 +33,7 @@ For detailed guides, manifest reference, examples, CLI options, and troubleshoot
 ## Key features
 
 - **YAML manifests** — metadata, files, build targets, UI, services, and tasks in one file
-- **Managed environment variables on Windows** — set user or machine variables and restore their previous values on uninstall
+- **Managed environment variables** — set user variables on Windows, Linux and macOS, and machine variables on Windows and Linux. Updates clean up settings they still own when a task is removed. Uninstall also performs this cleanup. On Linux and macOS, run the original installer with `--uninstall --install-dir <absolute-directory>`.
 - **Cross-platform installers** — Windows (.exe), Linux (AppImage), and macOS (DMG)
 - **Service registration** — Windows services, Linux systemd units, and macOS launchd jobs
 - **Avalonia UI** — responsive installer wizard across desktop platforms

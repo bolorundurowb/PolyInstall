@@ -18,7 +18,13 @@ public sealed class DefaultPolyInstallPal : IPolyInstallPal
                 : "/usr/local";
         Shortcuts = new DefaultShortcutPal();
         Registry = OperatingSystem.IsWindows() ? new WindowsRegistryPal() : null;
-        EnvironmentVariables = OperatingSystem.IsWindows() ? new WindowsEnvironmentVariablePal() : null;
+        EnvironmentVariables = OperatingSystem.IsWindows()
+            ? new WindowsEnvironmentVariablePal()
+            : OperatingSystem.IsLinux()
+                ? new PosixEnvironmentVariablePal(UserHome, "/etc/profile.d", preferZsh: false, Environment.GetEnvironmentVariable("SHELL"))
+                : OperatingSystem.IsMacOS()
+                    ? new PosixEnvironmentVariablePal(UserHome, null, preferZsh: true, Environment.GetEnvironmentVariable("SHELL"))
+                    : null;
         DesktopEntries = OperatingSystem.IsLinux() ? new LinuxDesktopEntryPal() : null;
         FilePermissions = OperatingSystem.IsLinux() || OperatingSystem.IsMacOS() ? new PosixFilePermissionsPal() : null;
         FileAssociations = OperatingSystem.IsWindows()

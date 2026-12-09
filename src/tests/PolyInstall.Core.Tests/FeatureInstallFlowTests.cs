@@ -325,7 +325,7 @@ public class FeatureInstallFlowTests : IDisposable
 
     [Theory]
     [InlineData("machine", "Could not verify")]
-    [InlineData("user", "Windows account that installed")]
+    [InlineData("user", "account that installed")]
     public void Run_ShouldPreserveEnvironmentAndMetadata_WhenRollbackCannotBeTrusted(string scope, string message)
     {
         var sourceRoot = TestHelpers.NewTempDir();
