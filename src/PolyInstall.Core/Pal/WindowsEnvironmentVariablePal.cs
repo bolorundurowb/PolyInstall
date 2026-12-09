@@ -18,6 +18,31 @@ internal sealed class WindowsEnvironmentVariablePal : IEnvironmentVariablePal
         }
     }
 
+    public IDisposable LockScope(string scope)
+    {
+        var name = scope.Equals("machine", StringComparison.OrdinalIgnoreCase) ? "Machine" : CurrentUserId;
+        var mutex = new Mutex(false, @"Global\PolyInstall.Environment." + name);
+        try
+        {
+            try
+            {
+                if (!mutex.WaitOne(0))
+                    throw new IOException("Environment settings are in use by another setup or uninstall process.");
+            }
+            catch (AbandonedMutexException)
+            {
+                // The previous process exited while holding the mutex. This thread now owns it.
+            }
+
+            return new ScopeLock(mutex);
+        }
+        catch
+        {
+            mutex.Dispose();
+            throw;
+        }
+    }
+
     public EnvironmentVariableValue? Read(string name, string scope)
     {
         using var key = OpenKey(scope, writable: false);
@@ -63,6 +88,15 @@ internal sealed class WindowsEnvironmentVariablePal : IEnvironmentVariablePal
         // HKLM\SOFTWARE gives machine ownership records a separate, administrator-controlled trust boundary.
         using var key = root.CreateSubKey(OwnershipKey);
         key.SetValue(installationId, hash, RegistryValueKind.String);
+    }
+
+    private sealed class ScopeLock(Mutex mutex) : IDisposable
+    {
+        public void Dispose()
+        {
+            mutex.ReleaseMutex();
+            mutex.Dispose();
+        }
     }
 
     private static RegistryKey OpenOwnershipRoot(string scope) =>

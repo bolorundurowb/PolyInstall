@@ -12,6 +12,12 @@ internal static class Program
     [STAThread]
     private static int Main(string[] args)
     {
+        if (args.FirstOrDefault() == "--uninstall")
+        {
+            TryAttachParentConsole();
+            return InstallerHost.RunUninstall(args);
+        }
+
         var silentRequested = args.Any(a =>
             a.Equals("--silent", StringComparison.OrdinalIgnoreCase)
             || a.Equals("/S", StringComparison.OrdinalIgnoreCase)
