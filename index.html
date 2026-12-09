@@ -1400,8 +1400,7 @@ tasks:
       parameters:
         path: "{AppDir}"
         scope: user
-    - require: os.isWindows
-      action: set_environment_variable
+    - action: set_environment_variable
       parameters:
         name: CONTOSO_STUDIO_HOME
         value: "{AppDir}"
@@ -1666,9 +1665,9 @@ tasks:
               </tr>
               <tr>
                 <td><code>set_environment_variable</code> task</td>
-                <td>Windows user scope and Windows machine scope with a machine install.</td>
-                <td>Linux and macOS. The Windows condition skips the task on these platforms.</td>
-                <td>Uninstall requests elevation to restore machine-scope variables.</td>
+                <td>User scope on all three platforms. Machine scope on Windows and Linux with a machine install.</td>
+                <td>Machine scope on macOS.</td>
+                <td>Linux machine changes require root and apply to shells that source <code>/etc/profile.d</code>.</td>
               </tr>
               <tr>
                 <td><code>ui.mode: silent</code></td>
@@ -2070,9 +2069,8 @@ $p.ExitCode</code></pre>
             <div class="card">
               <h3>Linux and macOS</h3>
               <p>
-                There is no bundled uninstaller for Linux or macOS yet. Install state is still written, so a later
-                release can pick it up. Until then, stop any services you registered and delete the install directory;
-                document this for your users if your app registers services or associations.
+                Run the original installer with <code>--uninstall --install-dir &lt;absolute-directory&gt;</code>.
+                Use the account that installed user-scope variables. For Linux machine variables or system services, run as root.
               </p>
             </div>
           </div>
@@ -3138,9 +3136,9 @@ files:
               </tr>
               <tr>
                 <td><code>set_environment_variable</code></td>
-                <td>Windows (requires <code>os.isWindows</code>)</td>
+                <td>Windows and Linux (user and machine), macOS (user)</td>
                 <td><code>name</code>, <code>value</code> (supports path placeholders) and optional <code>scope</code> (<code>user</code> by default or <code>machine</code>).</td>
-                <td>Set a persistent environment variable during install. Machine scope requires <code>build.windows.install_scope: machine</code>. Use <code>add_to_path</code> for PATH.</td>
+                <td>Set a persistent environment variable during install. Machine scope requires <code>build.windows.install_scope: machine</code> and <code>require: os.isWindows</code> or <code>require: os.isLinux</code>. Use <code>add_to_path</code> for PATH. On Linux and macOS, use a shell identifier and a single-line value. Open a new shell that reads the updated profile. Linux machine scope writes a root-managed fragment in <code>/etc/profile.d</code>.</td>
               </tr>
               <tr>
                 <td><code>file_association</code></td>
@@ -3152,9 +3150,9 @@ files:
           </table>
 
           <p>
-            The bundled Windows uninstaller restores the previous environment variable value or removes the variable
-            if setup created it. If the variable changed since setup last wrote it, uninstall leaves it alone.
-            Use the same Windows account for setup, repair and uninstall when the product manages user-scope variables.
+            Uninstall restores the previous managed environment variable value or removes the setting if setup created it.
+            If the variable changed since setup last wrote it, uninstall leaves it alone. Use a unique name per product
+            and the same account for setup, repair and uninstall when the product manages user-scope variables.
             PolyInstall saves the previous value in install state, so use this action for non-secret settings.
           </p>
 
@@ -3210,7 +3208,7 @@ files:
               <tr><td><code>PI195</code>, <code>PI196</code></td><td><code>add_to_path</code></td><td>Invalid <code>scope</code>; machine scope in a user-scope install.</td></tr>
               <tr><td><code>PI197</code>–<code>PI202</code></td><td><code>file_association</code> task</td><td>No OS predicate; missing or undotted <code>extension</code>; missing <code>description</code> or <code>command</code>; missing <code>bundle_path</code> on macOS.</td></tr>
               <tr><td><code>PI204</code></td><td>tasks</td><td>An action other than <code>file_association</code> appears in <code>pre_uninstall</code> or <code>post_uninstall</code>.</td></tr>
-              <tr><td><code>PI205</code>–<code>PI209</code></td><td><code>set_environment_variable</code></td><td>Missing Windows predicate, invalid name or value, invalid scope, or machine scope in a user-scope install.</td></tr>
+              <tr><td><code>PI205</code>–<code>PI209</code></td><td><code>set_environment_variable</code></td><td>Missing or unsupported machine-scope condition, invalid name or value, invalid scope, or machine scope in a user-scope install.</td></tr>
             </tbody>
           </table>
         </section>
@@ -3292,8 +3290,7 @@ files:
             <details>
               <summary>How do I uninstall on Linux or macOS?</summary>
               <p>
-                There is no bundled uninstaller for Linux or macOS yet. Stop and remove any services you registered, then
-                delete the install directory. On Windows, use Add/Remove Programs or <code>Uninstall.exe --uninstall</code>.
+                On Linux and macOS, run the original installer with <code>--uninstall --install-dir &lt;absolute-directory&gt;</code>. On Windows, use Add/Remove Programs or <code>Uninstall.exe --uninstall</code>.
               </p>
             </details>
 
@@ -3408,7 +3405,7 @@ files:
             <div class="card">
               <h3>Unreleased</h3>
               <ul>
-                <li>Windows installers can set persistent user or machine environment variables with <code>set_environment_variable</code>. Uninstall restores the previous value if the installer still owns the current value.</li>
+                <li>Use <code>set_environment_variable</code> for persistent user variables on Windows, Linux and macOS, or machine variables on Windows and Linux. An update that removes the task clears its managed setting if it still matches what the installer set. Uninstall also performs this cleanup.</li>
               </ul>
             </div>
             <div class="card">
