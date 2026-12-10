@@ -793,6 +793,7 @@ polyinstall build manifest.yaml --base .
       <aside class="toc" aria-label="Table of contents">
         <h2>Documentation</h2>
         <a href="#overview">1. Project overview</a>
+        <a href="#installer-comparison">Installer comparison</a>
         <a href="#prerequisites">2. Prerequisites</a>
         <a href="#installation">3. Installation guide</a>
         <a href="#quick-start">4. Quick start</a>
@@ -920,6 +921,38 @@ polyinstall build manifest.yaml --base .
               </tr>
             </tbody>
           </table>
+
+          <h3 id="installer-comparison">How PolyInstall compares with InstallShield and NSIS</h3>
+          <p>
+            PolyInstall is designed for projects that target more than one OS. Use one YAML manifest for any
+            combination of Windows, Linux and macOS. Share file rules and optional features, scope tasks to the
+            operating systems that support them, and build self-contained installers with a wizard or in silent mode.
+          </p>
+          <ul>
+            <li>
+              <strong>Windows packaging and deployment.</strong> PolyInstall produces a self-extracting Windows
+              executable. Choose InstallShield if your deployment requires MSI, MSIX or Windows Installer patches
+              (MSP). InstallShield also offers prerequisite installation and, in the Premier edition,
+              Suite/Advanced UI projects that chain multiple installers. PolyInstall’s built-in prerequisite checks
+              look for files or commands and can warn or stop setup.
+            </li>
+            <li>
+              <strong>Installer size and customisation.</strong> NSIS is a strong fit for small Windows downloads
+              and custom installation logic. Its documentation gives about 34 KB of installer overhead with default
+              options, before payload and optional plug-ins. PolyInstall bundles a self-contained runtime. Its wizard
+              also includes Avalonia, so choose the silent build if you can dispense with the wizard. PolyInstall
+              offers predefined wizard steps and manifest tasks. NSIS gives you a scripting language, plug-ins,
+              custom wizard pages and multilingual installers.
+            </li>
+            <li>
+              <strong>Build hosts and target systems.</strong> InstallShield and NSIS target Windows installations.
+              NSIS can also compile Windows installers on POSIX hosts. PolyInstall can cross-build raw installers
+              with the corresponding stubs, but AppImage packaging needs Linux with <code>mksquashfs</code> and
+              DMG packaging needs macOS with <code>hdiutil</code>. On Linux and macOS, users uninstall with the
+              original installer. Windows can register an uninstaller in Add/Remove Programs.
+              <a href="#prerequisites">PolyInstall prerequisites</a> · <a href="#lifecycle">Install lifecycle</a>
+            </li>
+          </ul>
         </section>
 
         <section class="section" id="prerequisites">
