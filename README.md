@@ -40,6 +40,21 @@ For detailed guides, manifest reference, examples, CLI options, and troubleshoot
 - **Avalonia UI** — responsive installer wizard across desktop platforms
 - **Windows uninstall** — removes recorded payload files and preserves other files in the install directory
 
+## How PolyInstall compares
+
+**PolyInstall is designed for projects that target more than one OS.** Use one YAML manifest for any combination of
+Windows, Linux and macOS. Share file rules and optional features, tailor shortcuts and services per OS, and build
+self-contained installers with a wizard or in silent mode.
+
+- **InstallShield** suits Windows deployments that require MSI, MSIX, MSP patches or prerequisite chaining.
+  PolyInstall ships a Windows EXE and can check for prerequisites.
+- **NSIS** suits Windows installers that need very low overhead or custom logic through scripts and plug-ins.
+  PolyInstall's bundled runtime adds more download overhead, especially with the wizard, and customisation uses
+  predefined manifest tasks and wizard steps.
+
+See the [full installer comparison](https://bolorundurowb.github.io/PolyInstall/#installer-comparison) for platform
+packaging and uninstall trade-offs.
+
 ## Quick start
 
 1. Download the `polyinstall` zip for your host OS from
