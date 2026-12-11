@@ -57,9 +57,9 @@ try
             for (var run = 0; run <= buildTimes.Length; run++)
             {
                 var stopwatch = Stopwatch.StartNew();
-                payloadBytes = variant.Name == "deflate-current"
+                payloadBytes = variant.Name == "store-current"
                     ? PayloadArchive.PackAndCompressToFile(files, PayloadCompression.Brotli, compressedPath)
-                    : PackStored(files, compressedPath, variant.Quality);
+                    : PackVariant(files, compressedPath, variant.Quality);
                 File.Copy(stub, installer, overwrite: true);
                 using (var bundle = File.Open(installer, FileMode.Append))
                 using (var payload = File.OpenRead(compressedPath))
@@ -131,8 +131,9 @@ finally
     scratch.Delete(recursive: true);
 }
 
-static long PackStored((string EntryName, string FullPath)[] files, string outputPath, int? quality)
+static long PackVariant((string EntryName, string FullPath)[] files, string outputPath, int? quality)
 {
+    var entryCompression = quality.HasValue ? CompressionLevel.NoCompression : CompressionLevel.Optimal;
     using (var output = File.Create(outputPath))
     using (var brotli = quality is int level
         ? new BrotliStream(output, new BrotliCompressionOptions { Quality = level }, leaveOpen: true)
@@ -142,7 +143,7 @@ static long PackStored((string EntryName, string FullPath)[] files, string outpu
         foreach (var (name, path) in files)
         {
             using var source = File.OpenRead(path);
-            using var entry = zip.CreateEntry(name, CompressionLevel.NoCompression).Open();
+            using var entry = zip.CreateEntry(name, entryCompression).Open();
             source.CopyTo(entry);
         }
     }

@@ -1,6 +1,6 @@
 # Windows payload compression benchmark
 
-The benchmark compares the shipping deflated ZIP with two stored ZIP variants. Each variant streams ZIP entries directly through Brotli into the compressed payload file. The stored variants use the shipping Brotli setting (`CompressionLevel.Optimal`) and explicit Brotli quality 6.
+The benchmark compares the previous deflated ZIP with two stored ZIP variants. Each variant streams ZIP entries directly through Brotli into the compressed payload file. The stored variants use the shipping Brotli setting (`CompressionLevel.Optimal`) and explicit Brotli quality 6.
 
 ## Reproduce the benchmark
 
@@ -51,6 +51,6 @@ Measured on Windows build 26300 with .NET SDK 11.0.101, source revision `e996c21
 | Compressed | Store / current | 60,700,013 | 254.1 | 420.8 | 48,825,766 | 99,134,860 |
 | Compressed | Store / quality 6 | 60,682,577 | 477.6 | 410.0 | 48,808,330 | 99,134,860 |
 
-Keep the shipping default and defer a manifest option. With the current Brotli setting, stored entries reduced the binary installer by 5.6% and its build time by 24%, while increasing temporary install storage by 60.8 MB and median install time by 11%. Quality 6 saved 13.3% on the binary installer and took 2.4 times as long to build as the baseline. Both stored variants saved less than 1% on the text and pre-compressed installer sizes. The pre-compressed fixture saw the largest build-time gain, dropping from 1,469 ms to 254 ms with the current Brotli setting.
+PolyInstall adopts stored ZIP entries with the current Brotli setting. Stored entries reduced the binary installer by 5.6% and its build time by 24%, while increasing temporary install storage by 60.8 MB and median install time by 11%. Quality 6 saved 13.3% on the binary installer and took 2.4 times as long to build as the baseline. Both stored variants saved less than 1% on the text and pre-compressed installer sizes. The pre-compressed fixture saw the largest build-time gain, dropping from 1,469 ms to 254 ms with the current Brotli setting.
 
-These measurements cover one Windows host and unsigned silent installers. A production change would also need representative payloads on Linux and macOS and verification that Unix permission bits survive packing and extraction with stored entries.
+These measurements cover one Windows host and unsigned silent installers. The solution tests cover ZIP entry methods, payload byte preservation and Unix permission metadata across build hosts.

@@ -36,6 +36,7 @@ For detailed guides, manifest reference, examples, CLI options, and troubleshoot
 - **Prerequisite checks** — check for a command on PATH or a file, warn in the log and on the finish page, or opt into stopping before files are copied.
 - **Managed environment variables** — set user variables on Windows, Linux and macOS, and machine variables on Windows and Linux. Updates clean up settings they still own when a task is removed. Uninstall also performs this cleanup. On Linux and macOS, run the original installer with `--uninstall --install-dir <absolute-directory>`.
 - **Cross-platform installers** — Windows (.exe), Linux (AppImage), and macOS (DMG)
+- **Compact payloads** — Brotli compresses the entire ZIP in one pass to reduce download size. Installation can require more temporary disk space for the unpacked ZIP.
 - **Service registration** — Windows services, Linux systemd units, and macOS launchd jobs
 - **Avalonia UI** — responsive installer wizard across desktop platforms
 - **Windows uninstall** — removes recorded payload files and preserves other files in the install directory

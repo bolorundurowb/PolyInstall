@@ -8,6 +8,7 @@ build:
   # Optional: customise the output filename with placeholders {name}, {version}, {target}.
   # Defaults to "{name}-{target}" if not set.
   # output_name: "{name}-v{version}-{target}"
+  # Brotli compresses the whole ZIP. Allow temporary disk space for the ZIP and the extracted files.
   compression: brotli
   targets:
     - windows-x64
