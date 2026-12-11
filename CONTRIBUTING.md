@@ -54,6 +54,8 @@ Commit `schema/v1.json` updates alongside the related code changes.
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for stub layout, publish commands, and a local smoke-test loop using `examples/polyinstall.sample.yaml`.
 
+For changes to payload compression, see the [Windows payload compression benchmark](docs/payload-compression-benchmark.md) for the fixtures, commands, and baseline measurements.
+
 ## Pull request expectations
 
 - Keep PRs focused and reviewable.
