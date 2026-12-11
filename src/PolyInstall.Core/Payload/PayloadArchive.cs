@@ -122,7 +122,7 @@ public static class PayloadArchive
         bool copyWithCancellation,
         CancellationToken ct)
     {
-        var entry = zip.CreateEntry(entryName.Replace('\\', '/'), CompressionLevel.Optimal);
+        var entry = zip.CreateEntry(entryName.Replace('\\', '/'), CompressionLevel.NoCompression);
         StampUnixMode(entry, fullPath);
         using var dest = entry.Open();
         using var src = File.OpenRead(fullPath);

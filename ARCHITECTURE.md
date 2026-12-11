@@ -74,7 +74,7 @@ Implementation: `PolyInstall.Core/Payload/InstallPayloadTrailer.cs`, `InstallBun
 
 The reader checks the physical end of the file first, then scans backward for the magic bytes so **signed** installers still work when signing tools append data after the PolyInstall footer.
 
-Payload compression is **Brotli** or **GZip** (configured by `build.compression`). The compressed blob is a zip archive of matched manifest files (paths relative to each `files[].source_dir`). When the CLI is running on Linux or macOS, each entry records the source file's Unix permission bits and the installer restores them. A Windows build host has no Unix mode to record.
+Payload compression is **Brotli** or **GZip** (configured by `build.compression`). The compressed blob is a ZIP archive of matched manifest files (paths relative to each `files[].source_dir`). Both formats store ZIP entries and compress the archive as a whole. Stored entries can reduce installer download size and increase the temporary disk space needed during installation. The reader also accepts deflated entries in earlier installers. When the CLI is running on Linux or macOS, each entry records the source file's Unix permission bits and the installer restores them. A Windows build host has no Unix mode to record.
 
 ## Manifest pipeline
 

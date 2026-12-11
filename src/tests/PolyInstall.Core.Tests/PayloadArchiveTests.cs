@@ -32,7 +32,8 @@ public class PayloadArchiveTests
     public void PackAndCompress_WithSingleFile_RoundTripsSuccessfully(PayloadCompression compression)
     {
         var tempFile = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("n") + ".txt");
-        File.WriteAllText(tempFile, "hello world");
+        var content = new string('a', 4096);
+        File.WriteAllText(tempFile, content);
         try
         {
             var compressed = PayloadArchive.PackAndCompress(
@@ -43,10 +44,10 @@ public class PayloadArchiveTests
 
             using var ms = new MemoryStream(decompressed);
             using var zip = new ZipArchive(ms, ZipArchiveMode.Read);
-            var entry = zip.GetEntry("files/test.txt");
-            entry.Must().NotBeNull();
-            using var sr = new StreamReader(entry!.Open());
-            sr.ReadToEnd().Must().Be("hello world");
+            var entry = zip.GetEntry("files/test.txt") ?? throw new InvalidDataException("Payload entry is missing.");
+            entry.CompressedLength.Must().Be(entry.Length);
+            using var sr = new StreamReader(entry.Open());
+            sr.ReadToEnd().Must().Be(content);
         }
         finally
         {
@@ -112,7 +113,8 @@ public class PayloadArchiveTests
         try
         {
             var sourcePath = Path.Combine(dir, "app.txt");
-            File.WriteAllText(sourcePath, "streamed payload");
+            var content = new string('b', 4096);
+            File.WriteAllText(sourcePath, content);
 
             var length = PayloadArchive.PackAndCompressToFile(
                 [("app.txt", sourcePath)],
@@ -125,8 +127,10 @@ public class PayloadArchiveTests
             var decompressed = PayloadArchive.Decompress(File.ReadAllBytes(payloadPath), compression);
             using var ms = new MemoryStream(decompressed);
             using var zip = new ZipArchive(ms, ZipArchiveMode.Read);
-            using var sr = new StreamReader(zip.GetEntry("app.txt")!.Open());
-            sr.ReadToEnd().Must().Be("streamed payload");
+            var entry = zip.GetEntry("app.txt") ?? throw new InvalidDataException("Payload entry is missing.");
+            entry.CompressedLength.Must().Be(entry.Length);
+            using var sr = new StreamReader(entry.Open());
+            sr.ReadToEnd().Must().Be(content);
         }
         finally
         {
@@ -175,8 +179,10 @@ public class PayloadArchiveTests
         }
     }
 
-    [Fact]
-    public void PackAndCompress_ShouldRecordUnixMode_WhenHostHasOne()
+    [Theory]
+    [InlineData(PayloadCompression.Brotli)]
+    [InlineData(PayloadCompression.GZip)]
+    public void PackAndCompress_ShouldRecordUnixMode_WhenHostHasOne(PayloadCompression compression)
     {
         var dir = TestHelpers.NewTempDir();
         try
@@ -190,8 +196,8 @@ public class PayloadArchiveTests
             if (OperatingSystem.IsLinux() || OperatingSystem.IsMacOS())
                 File.SetUnixFileMode(source, mode);
 
-            var compressed = PayloadArchive.PackAndCompress([("hello", source)], PayloadCompression.GZip);
-            var zipBytes = PayloadArchive.Decompress(compressed, PayloadCompression.GZip);
+            var compressed = PayloadArchive.PackAndCompress([("hello", source)], compression);
+            var zipBytes = PayloadArchive.Decompress(compressed, compression);
 
             using var ms = new MemoryStream(zipBytes);
             using var zip = new ZipArchive(ms, ZipArchiveMode.Read);

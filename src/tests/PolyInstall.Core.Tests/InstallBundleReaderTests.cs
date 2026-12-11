@@ -62,8 +62,13 @@ public class InstallBundleReaderTests
         }
     }
 
-    [Fact]
-    public void DecompressPayloadToFile_WritesZipWithoutReadingPayloadBytes()
+    [Theory]
+    [InlineData("brotli", false)]
+    [InlineData("brotli", true)]
+    [InlineData("gzip", false)]
+    [InlineData("gzip", true)]
+    public void DecompressPayloadToFile_ShouldWriteReadableZip_WhenBundleUsesSupportedEntryMethod(
+        string compressionName, bool legacyDeflate)
     {
         var root = Path.Combine(Path.GetTempPath(), "polyinstall-bundle-" + Guid.NewGuid().ToString("n"));
         Directory.CreateDirectory(root);
@@ -79,7 +84,7 @@ public class InstallBundleReaderTests
                 Build = new BuildConfiguration
                 {
                     OutputDir = "out",
-                    Compression = "gzip",
+                    Compression = compressionName,
                     Targets = ["linux-x64"],
                 },
                 Ui = new UiConfiguration { Theme = "dark", WizardSteps = [] },
@@ -87,9 +92,10 @@ public class InstallBundleReaderTests
             };
             var manifestJson = JsonSerializer.Serialize(manifest, InstallManifest.JsonOptions);
             var manifestBytes = Encoding.UTF8.GetBytes(manifestJson);
-            var compressed = PayloadArchive.PackAndCompress(
-                [("files/source.txt", sourcePath)],
-                PayloadCompression.GZip);
+            var compression = PayloadArchive.ParseCompression(compressionName);
+            var compressed = legacyDeflate
+                ? CreateLegacyPayload(sourcePath, compression)
+                : PayloadArchive.PackAndCompress([("files/source.txt", sourcePath)], compression);
 
             using (var bundle = File.Create(bundlePath))
             {
@@ -104,14 +110,26 @@ public class InstallBundleReaderTests
 
             using var zipFs = File.OpenRead(zipPath);
             using var zip = new ZipArchive(zipFs, ZipArchiveMode.Read);
-            var entry = zip.GetEntry("files/source.txt");
-            entry.Must().NotBeNull();
-            using var sr = new StreamReader(entry!.Open());
+            var entry = zip.GetEntry("files/source.txt") ?? throw new InvalidDataException("Payload entry is missing.");
+            using var sr = new StreamReader(entry.Open());
             sr.ReadToEnd().Must().Be("payload-body");
         }
         finally
         {
             try { Directory.Delete(root, true); } catch { }
         }
+    }
+
+    private static byte[] CreateLegacyPayload(string sourcePath, PayloadCompression compression)
+    {
+        using var bytes = new MemoryStream();
+        using (Stream outer = compression == PayloadCompression.Brotli
+            ? new BrotliStream(bytes, CompressionLevel.Optimal, leaveOpen: true)
+            : new GZipStream(bytes, CompressionLevel.SmallestSize, leaveOpen: true))
+        using (var zip = new ZipArchive(outer, ZipArchiveMode.Create))
+        {
+            zip.CreateEntryFromFile(sourcePath, "files/source.txt", CompressionLevel.Optimal);
+        }
+        return bytes.ToArray();
     }
 }
