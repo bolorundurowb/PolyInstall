@@ -45,7 +45,7 @@ public class PayloadArchiveTests
             using var ms = new MemoryStream(decompressed);
             using var zip = new ZipArchive(ms, ZipArchiveMode.Read);
             var entry = zip.GetEntry("files/test.txt") ?? throw new InvalidDataException("Payload entry is missing.");
-            AssertEntryCompression(entry, compression);
+            entry.CompressedLength.Must().Be(entry.Length);
             using var sr = new StreamReader(entry.Open());
             sr.ReadToEnd().Must().Be(content);
         }
@@ -128,7 +128,7 @@ public class PayloadArchiveTests
             using var ms = new MemoryStream(decompressed);
             using var zip = new ZipArchive(ms, ZipArchiveMode.Read);
             var entry = zip.GetEntry("app.txt") ?? throw new InvalidDataException("Payload entry is missing.");
-            AssertEntryCompression(entry, compression);
+            entry.CompressedLength.Must().Be(entry.Length);
             using var sr = new StreamReader(entry.Open());
             sr.ReadToEnd().Must().Be(content);
         }
@@ -212,14 +212,6 @@ public class PayloadArchiveTests
         {
             TestHelpers.TryDeleteDirectory(dir);
         }
-    }
-
-    private static void AssertEntryCompression(ZipArchiveEntry entry, PayloadCompression compression)
-    {
-        if (compression == PayloadCompression.Brotli)
-            entry.CompressedLength.Must().Be(entry.Length);
-        else
-            entry.CompressedLength.Must().BeLessThan(entry.Length);
     }
 
     private static string CreateTempFile(string content)

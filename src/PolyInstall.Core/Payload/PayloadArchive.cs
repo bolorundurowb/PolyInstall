@@ -32,7 +32,7 @@ public static class PayloadArchive
             foreach (var (entryName, fullPath) in files)
             {
                 ct.ThrowIfCancellationRequested();
-                AddFileEntry(zip, entryName, fullPath, compression, copyWithCancellation: false, ct);
+                AddFileEntry(zip, entryName, fullPath, copyWithCancellation: false, ct);
             }
         }
 
@@ -62,7 +62,7 @@ public static class PayloadArchive
             foreach (var (entryName, fullPath) in files)
             {
                 ct.ThrowIfCancellationRequested();
-                AddFileEntry(zip, entryName, fullPath, compression, copyWithCancellation: true, ct);
+                AddFileEntry(zip, entryName, fullPath, copyWithCancellation: true, ct);
             }
         }
 
@@ -119,14 +119,10 @@ public static class PayloadArchive
         ZipArchive zip,
         string entryName,
         string fullPath,
-        PayloadCompression compression,
         bool copyWithCancellation,
         CancellationToken ct)
     {
-        var entryCompression = compression == PayloadCompression.Brotli
-            ? CompressionLevel.NoCompression
-            : CompressionLevel.Optimal;
-        var entry = zip.CreateEntry(entryName.Replace('\\', '/'), entryCompression);
+        var entry = zip.CreateEntry(entryName.Replace('\\', '/'), CompressionLevel.NoCompression);
         StampUnixMode(entry, fullPath);
         using var dest = entry.Open();
         using var src = File.OpenRead(fullPath);

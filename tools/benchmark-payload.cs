@@ -7,30 +7,35 @@ using System.Security.Cryptography;
 using System.Text;
 using PolyInstall.Payload;
 
+var compression = PayloadCompression.Brotli;
+if (args.FirstOrDefault() == "--gzip")
+{
+    compression = PayloadCompression.GZip;
+    args = args[1..];
+}
+
 if (!OperatingSystem.IsWindows() || args.Length < 2)
 {
-    Console.Error.WriteLine("Usage: dotnet run --file tools/benchmark-payload.cs -- <Windows silent stub> <fixture directory> [...]");
+    Console.Error.WriteLine("Usage: dotnet run --file tools/benchmark-payload.cs -- [--gzip] <Windows silent stub> <fixture directory> [...]");
     return 1;
 }
 
 var stub = Path.GetFullPath(args[0]);
 var scratch = Directory.CreateTempSubdirectory("polyinstall-benchmark-");
 var installer = Path.Combine(scratch.FullName, "benchmark.exe");
-var compressedPath = Path.Combine(scratch.FullName, "payload.br");
+var compressedPath = Path.Combine(scratch.FullName, "payload.bin");
 var intermediateZip = Path.Combine(scratch.FullName, "payload.zip");
+var compressionName = compression == PayloadCompression.GZip ? "gzip" : "brotli";
 var manifest = Encoding.UTF8.GetBytes($$"""
     {
       "metadata": { "name": "{{scratch.Name}}", "version": "1.0.0", "publisher": "PolyInstall" },
-      "build": { "compression": "brotli", "windows": { "install_scope": "user", "register_arp": false } },
+      "build": { "compression": "{{compressionName}}", "windows": { "install_scope": "user", "register_arp": false } },
       "ui": { "mode": "silent" }
     }
     """);
-var variants = new (string Name, int? Quality)[]
-{
-    ("deflate-current", null),
-    ("store-current", null),
-    ("store-q6", 6),
-};
+(string Name, int? Quality)[] variants = compression == PayloadCompression.GZip
+    ? [("deflate-current", null), ("store-current", null)]
+    : [("deflate-current", null), ("store-current", null), ("store-q6", 6)];
 
 try
 {
@@ -58,8 +63,8 @@ try
             {
                 var stopwatch = Stopwatch.StartNew();
                 payloadBytes = variant.Name == "store-current"
-                    ? PayloadArchive.PackAndCompressToFile(files, PayloadCompression.Brotli, compressedPath)
-                    : PackVariant(files, compressedPath, variant.Quality);
+                    ? PayloadArchive.PackAndCompressToFile(files, compression, compressedPath)
+                    : PackVariant(files, compressedPath, compression, variant.Quality);
                 File.Copy(stub, installer, overwrite: true);
                 using (var bundle = File.Open(installer, FileMode.Append))
                 using (var payload = File.OpenRead(compressedPath))
@@ -131,14 +136,17 @@ finally
     scratch.Delete(recursive: true);
 }
 
-static long PackVariant((string EntryName, string FullPath)[] files, string outputPath, int? quality)
+static long PackVariant((string EntryName, string FullPath)[] files, string outputPath, PayloadCompression compression, int? quality)
 {
     var entryCompression = quality.HasValue ? CompressionLevel.NoCompression : CompressionLevel.Optimal;
     using (var output = File.Create(outputPath))
-    using (var brotli = quality is int level
-        ? new BrotliStream(output, new BrotliCompressionOptions { Quality = level }, leaveOpen: true)
-        : new BrotliStream(output, CompressionLevel.Optimal, leaveOpen: true))
-    using (var zip = new ZipArchive(brotli, ZipArchiveMode.Create))
+    using (var compressed = compression switch
+    {
+        PayloadCompression.GZip => (Stream)new GZipStream(output, CompressionLevel.SmallestSize, leaveOpen: true),
+        _ when quality is int level => new BrotliStream(output, new BrotliCompressionOptions { Quality = level }, leaveOpen: true),
+        _ => new BrotliStream(output, CompressionLevel.Optimal, leaveOpen: true),
+    })
+    using (var zip = new ZipArchive(compressed, ZipArchiveMode.Create))
     {
         foreach (var (name, path) in files)
         {
