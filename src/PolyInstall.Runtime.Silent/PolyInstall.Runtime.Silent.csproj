@@ -3,12 +3,16 @@
     <OutputType>Exe</OutputType>
     <RootNamespace>PolyInstall.Runtime.Silent</RootNamespace>
     <Description>PolyInstall UI-less installer stub host.</Description>
-    <!-- Append-bundle installers embed only this executable; must be single-file self-contained. -->
+    <!-- Append-bundle installers embed only this executable; must be single-file self-contained.
+         Native AOT produces a smaller binary on native hosts; fall back to trimmed single-file when AOT is not
+         enabled (e.g. local or cross-platform builds). Set -p:PublishAot=true -p:OptimizationPreference=Size
+         -p:PublishSingleFile=false for the smallest native output. -->
+    <PublishAot Condition="'$(PublishAot)' == ''">false</PublishAot>
+    <PublishTrimmed Condition="'$(PublishAot)' != 'true'">true</PublishTrimmed>
     <PublishSingleFile>true</PublishSingleFile>
     <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
     <SelfContained>true</SelfContained>
-    <PublishTrimmed>true</PublishTrimmed>
     <InvariantGlobalization>true</InvariantGlobalization>
     <UseSystemResourceKeys>true</UseSystemResourceKeys>
     <EventSourceSupport>false</EventSourceSupport>

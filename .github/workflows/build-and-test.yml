@@ -192,16 +192,23 @@ jobs:
         run: |
           set -euo pipefail
           out="./smoke-stubs/${{ matrix.rid }}"
-          for proj in PolyInstall.Runtime PolyInstall.Runtime.Silent; do
-            dotnet publish "src/${proj}/${proj}.csproj" \
-              --configuration Release \
-              --runtime ${{ matrix.rid }} \
-              --self-contained true \
-              -p:PublishSingleFile=true \
-              -p:IncludeNativeLibrariesForSelfExtract=true \
-              -p:DebugType=embedded \
-              --output "${out}"
-          done
+          dotnet publish src/PolyInstall.Runtime/PolyInstall.Runtime.csproj \
+            --configuration Release \
+            --runtime ${{ matrix.rid }} \
+            --self-contained true \
+            -p:PublishSingleFile=true \
+            -p:IncludeNativeLibrariesForSelfExtract=true \
+            -p:DebugType=embedded \
+            --output "${out}"
+
+          dotnet publish src/PolyInstall.Runtime.Silent/PolyInstall.Runtime.Silent.csproj \
+            --configuration Release \
+            --runtime ${{ matrix.rid }} \
+            -p:PublishAot=true \
+            -p:OptimizationPreference=Size \
+            -p:PublishSingleFile=false \
+            -p:DebugType=none \
+            --output "${out}"
 
       - name: Silent install smoke (PR build)
         uses: ./.github/actions/silent-smoke

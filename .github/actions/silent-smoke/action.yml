@@ -70,6 +70,7 @@ runs:
         $payloadDir = Join-Path $work 'payload'
         New-Item -ItemType Directory -Path $payloadDir | Out-Null
         Set-Content -LiteralPath (Join-Path $payloadDir 'hello.txt') -Value 'hello-silent'
+        Set-Content -LiteralPath (Join-Path $payloadDir 'extra.txt') -Value 'extra-feature'
 
         # register_arp: false keeps this independent of PolyInstall.Uninstall, which neither CI callers
         # nor every release RID necessarily publish for this smoke.
@@ -92,9 +93,16 @@ runs:
           '    - type: destination'
           '      default_path: "{LocalAppData}/SilentSmoke"'
           '    - type: progress'
+          'features:'
+          '  - id: extras'
+          '    name: Extras'
+          '    default_selected: false'
           'files:'
           '  - source_dir: payload'
-          '    include: ["**/*"]'
+          '    include: ["hello.txt"]'
+          '  - source_dir: payload'
+          '    include: ["extra.txt"]'
+          '    features: ["extras"]'
         )
         Set-Content -LiteralPath $manifestPath -Value $manifestLines
 
@@ -107,13 +115,24 @@ runs:
 
         $installDir = Join-Path $work 'install-root'
         New-Item -ItemType Directory -Path $installDir | Out-Null
-        $exitCode = Invoke-Stub -Path $installer.FullName -Arguments @('--install-dir', $installDir)
+        $exitCode = Invoke-Stub -Path $installer.FullName -Arguments @('--install-dir', $installDir, '--features', 'extras')
         if ($exitCode -ne 0) { throw "Silent installer failed with exit $exitCode" }
         if (!(Test-Path -LiteralPath (Join-Path $installDir 'hello.txt'))) {
           throw "Silent install did not copy hello.txt"
         }
+        if (!(Test-Path -LiteralPath (Join-Path $installDir 'extra.txt'))) {
+          throw "Silent install did not copy selected feature file extra.txt"
+        }
         if (!(Test-Path -LiteralPath (Join-Path (Join-Path $installDir '.polyinstall') 'install-state.json'))) {
           throw "Silent install did not write install-state.json"
+        }
+
+        # Repair: remove a payload file and re-run the same version.
+        Remove-Item -LiteralPath (Join-Path $installDir 'hello.txt') -Force
+        $exitCode = Invoke-Stub -Path $installer.FullName -Arguments @('--install-dir', $installDir, '--features', 'extras')
+        if ($exitCode -ne 0) { throw "Silent repair failed with exit $exitCode" }
+        if (!(Test-Path -LiteralPath (Join-Path $installDir 'hello.txt'))) {
+          throw "Silent repair did not restore hello.txt"
         }
 
         # Negative: unknown argument -> exit 2. Checked against the silent installer before the dist/ folder is
@@ -121,6 +140,23 @@ runs:
         # $installer's path would otherwise end up pointing at the wizard stub's bytes by the time this runs.
         $exitCode = Invoke-Stub -Path $installer.FullName -Arguments @('--not-a-real-flag')
         if ($exitCode -ne 2) { throw "Expected exit 2 for invalid args, got $exitCode" }
+
+        # Update: build version 0.0.2 with updated payload and install over 0.0.1.
+        Set-Content -LiteralPath (Join-Path $payloadDir 'hello.txt') -Value 'hello-silent-v2'
+        $updateManifest = Join-Path $work 'silent-v2.yaml'
+        (Get-Content -LiteralPath $manifestPath -Raw) -replace 'version: 0\.0\.1', 'version: 0.0.2' |
+          Set-Content -LiteralPath $updateManifest
+        Remove-Item -LiteralPath (Join-Path $work 'dist') -Recurse -Force -ErrorAction SilentlyContinue
+        & $polyinstallPath build $updateManifest --base $work --stubs $stubsDir
+        if ($LASTEXITCODE -ne 0) { throw "polyinstall build (silent v2) failed with exit $LASTEXITCODE" }
+        $updateInstaller = Get-ChildItem -Path (Join-Path $work 'dist') -File | Select-Object -First 1
+        if ($IsLinux -or $IsMacOS) { chmod +x $updateInstaller.FullName }
+        $exitCode = Invoke-Stub -Path $updateInstaller.FullName -Arguments @('--install-dir', $installDir, '--features', 'extras')
+        if ($exitCode -ne 0) { throw "Silent update failed with exit $exitCode" }
+        $updatedContent = (Get-Content -LiteralPath (Join-Path $installDir 'hello.txt') -Raw).Trim()
+        if ($updatedContent -ne 'hello-silent-v2') {
+          throw "Silent update did not update hello.txt (got '$updatedContent')"
+        }
 
         # Wizard stub --silent should also succeed against a fresh destination.
         $installDir2 = Join-Path $work 'install-root-wizard-silent'

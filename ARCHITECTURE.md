@@ -260,7 +260,7 @@ stubs/
     PolyInstall.Runtime.Silent
 ```
 
-Both runtime stubs are single-file, self-contained, and trimmed (`PublishSingleFile`, `PublishTrimmed`, `SelfContained`, `EnableCompressionInSingleFile`).
+Both runtime stubs default to single-file, self-contained, and trimmed publishing (`PublishSingleFile`, `PublishTrimmed`, `SelfContained`, `EnableCompressionInSingleFile`) for local and cross-platform builds. The release workflow publishes `PolyInstall.Runtime.Silent` as a size-optimised Native AOT executable (`-p:PublishAot=true -p:OptimizationPreference=Size -p:PublishSingleFile=false`) on native Windows, Linux, and macOS runners.
 
 On `osx-*` publishes, `ThinMacOsNatives.targets` thins universal `.dylib` files (Skia, HarfBuzz, AvaloniaNative) to the RID architecture via `lipo` / `llvm-lipo` before single-file bundling. Opt out with `-p:PolyInstallThinMacNatives=false`. Cross-compiling from Linux without LLVM skips thinning with a high-importance message; release CI installs LLVM and asserts the result.
 

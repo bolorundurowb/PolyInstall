@@ -96,7 +96,7 @@ jobs:
           - os: ubuntu-latest
             rid: linux-x64
             artifact: polyinstall-linux-x64
-          - os: ubuntu-latest
+          - os: macos-latest
             rid: osx-arm64
             artifact: polyinstall-osx-arm64
     steps:
@@ -123,7 +123,7 @@ jobs:
           -o "./publish/${{ matrix.artifact }}"
 
       - name: Install llvm-lipo for macOS native thinning
-        if: startsWith(matrix.rid, 'osx-')
+        if: startsWith(matrix.rid, 'osx-') && runner.os == 'Linux'
         shell: bash
         run: |
           set -euo pipefail
@@ -158,19 +158,27 @@ jobs:
             fi
           fi
 
-          for proj in PolyInstall.Runtime PolyInstall.Runtime.Silent; do
-            echo "Publishing ${proj} for ${RID}..."
-            dotnet publish "src/${proj}/${proj}.csproj" \
-              -c Release \
-              -r "${RID}" \
-              --self-contained true \
-              -p:PublishSingleFile=true \
-              -p:EnableCompressionInSingleFile=true \
-              -p:IncludeNativeLibrariesForSelfExtract=true \
-              -p:DebugType=none \
-              "${LIPO_ARGS[@]}" \
-              -o "${bundled_root}"
-          done
+          echo "Publishing PolyInstall.Runtime for ${RID}..."
+          dotnet publish src/PolyInstall.Runtime/PolyInstall.Runtime.csproj \
+            -c Release \
+            -r "${RID}" \
+            --self-contained true \
+            -p:PublishSingleFile=true \
+            -p:EnableCompressionInSingleFile=true \
+            -p:IncludeNativeLibrariesForSelfExtract=true \
+            -p:DebugType=none \
+            "${LIPO_ARGS[@]}" \
+            -o "${bundled_root}"
+
+          echo "Publishing PolyInstall.Runtime.Silent (Native AOT) for ${RID}..."
+          dotnet publish src/PolyInstall.Runtime.Silent/PolyInstall.Runtime.Silent.csproj \
+            -c Release \
+            -r "${RID}" \
+            -p:PublishAot=true \
+            -p:OptimizationPreference=Size \
+            -p:PublishSingleFile=false \
+            -p:DebugType=none \
+            -o "${bundled_root}"
 
           if [[ "${RID}" == "win-x64" ]]; then
             echo "Publishing PolyInstall.Uninstall for win-x64..."
