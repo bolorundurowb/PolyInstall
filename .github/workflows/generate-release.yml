@@ -84,17 +84,20 @@ jobs:
   publish:
     needs: version-check
     if: needs.version-check.outputs.should_release == 'true'
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
         include:
-          - rid: win-x64
+          - os: windows-latest
+            rid: win-x64
             artifact: polyinstall-win-x64
-          - rid: linux-x64
+          - os: ubuntu-latest
+            rid: linux-x64
             artifact: polyinstall-linux-x64
-          - rid: osx-arm64
+          - os: ubuntu-latest
+            rid: osx-arm64
             artifact: polyinstall-osx-arm64
     steps:
       - uses: actions/checkout@v7.0.1
@@ -175,6 +178,9 @@ jobs:
               -c Release \
               -r win-x64 \
               -o "${bundled_root}" \
+              -p:PublishAot=true \
+              -p:OptimizationPreference=Size \
+              -p:PublishSingleFile=false \
               -p:DebugType=none
           fi
 
@@ -182,6 +188,7 @@ jobs:
           cp -r "${bundled_root}" "stubs-output/${RID}"
 
       - name: Zip CLI artifact
+        if: runner.os != 'Windows'
         shell: bash
         env:
           TAG: ${{ needs.version-check.outputs.tag }}
@@ -191,6 +198,7 @@ jobs:
           zip -r "../${{ matrix.artifact }}-${TAG}.zip" "${{ matrix.artifact }}"
 
       - name: Zip stub artifact
+        if: runner.os != 'Windows'
         shell: bash
         env:
           TAG: ${{ needs.version-check.outputs.tag }}
@@ -198,6 +206,17 @@ jobs:
           set -euo pipefail
           cd stubs-output
           zip -r "../stubs-${{ matrix.rid }}-${TAG}.zip" "${{ matrix.rid }}"
+
+      - name: Zip Windows artifacts
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          TAG: ${{ needs.version-check.outputs.tag }}
+          ARTIFACT: ${{ matrix.artifact }}
+          RID: ${{ matrix.rid }}
+        run: |
+          Compress-Archive -Path "publish/$env:ARTIFACT" -DestinationPath "$env:ARTIFACT-$env:TAG.zip"
+          Compress-Archive -Path "stubs-output/$env:RID" -DestinationPath "stubs-$env:RID-$env:TAG.zip"
 
       - name: Upload CLI artifact
         uses: actions/upload-artifact@v7.0.2
@@ -351,6 +370,14 @@ jobs:
           polyinstall-path: ${{ steps.layout.outputs.exe-path }}
           stubs-dir: ${{ steps.layout.outputs.stubs-dir }}
           manifest-target: ${{ matrix.manifest_target }}
+
+      - name: Windows uninstall and service cleanup smoke
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          POLYINSTALL_PATH: ${{ steps.layout.outputs.exe-path }}
+          POLYINSTALL_STUBS: ${{ steps.layout.outputs.stubs-dir }}
+        run: ./.github/scripts/windows-uninstall-smoke.ps1 -Cli $env:POLYINSTALL_PATH -Stubs $env:POLYINSTALL_STUBS
 
   release:
     needs: [version-check, publish, smoke-release-artifacts]

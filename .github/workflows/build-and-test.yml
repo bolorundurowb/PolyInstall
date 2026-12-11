@@ -209,3 +209,17 @@ jobs:
           polyinstall-path: ${{ steps.setup-polyinstall-smoke.outputs.polyinstall-path }}
           stubs-dir: smoke-stubs
           manifest-target: ${{ matrix.manifest_target }}
+
+      - name: Publish Native AOT uninstall helper
+        if: runner.os == 'Windows'
+        run: >
+          dotnet publish src/PolyInstall.Uninstall/PolyInstall.Uninstall.csproj
+          -c Release -r win-x64 -p:PublishAot=true -p:OptimizationPreference=Size
+          -p:PublishSingleFile=false -p:DebugType=none -o smoke-stubs/win-x64
+
+      - name: Windows uninstall and service cleanup smoke
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          POLYINSTALL_PATH: ${{ steps.setup-polyinstall-smoke.outputs.polyinstall-path }}
+        run: ./.github/scripts/windows-uninstall-smoke.ps1 -Cli $env:POLYINSTALL_PATH -Stubs smoke-stubs

@@ -241,6 +241,9 @@ Windows targets with `register_arp: true` also need the uninstall stub in the sa
 dotnet publish src/PolyInstall.Uninstall/PolyInstall.Uninstall.csproj -c Release -r win-x64 -o stubs/win-x64
 ```
 
+The release workflow publishes this helper as a size-optimised Native AOT executable on a Windows runner.
+The command above builds the managed single-file helper for local or cross-platform development.
+
 Expected layout:
 
 ```text
