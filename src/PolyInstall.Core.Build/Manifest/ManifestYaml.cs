@@ -6,8 +6,9 @@ namespace PolyInstall.Core.Build.Manifest;
 
 public static class ManifestYaml
 {
-    private static readonly IDeserializer Deserializer = new DeserializerBuilder()
+    private static readonly IDeserializer Deserializer = new StaticDeserializerBuilder(new ManifestYamlStaticContext())
         .WithNamingConvention(UnderscoredNamingConvention.Instance)
+        .WithTypeConverter(new UntypedParametersYamlTypeConverter())
         .Build();
 
     /// <summary>
@@ -36,7 +37,7 @@ public static class ManifestYaml
         return m;
     }
 
-    private sealed class YamlManifestDto
+    internal sealed class YamlManifestDto
     {
         public ManifestMetadata? Metadata { get; set; }
         public BuildConfiguration? Build { get; set; }

@@ -69,9 +69,9 @@ public static class EnvironmentSubstitution
     /// </summary>
     public static InstallManifest ApplyToManifest(InstallManifest manifest, IReadOnlyDictionary<string, string>? extra = null)
     {
-        var json = JsonSerializer.Serialize(manifest, InstallManifest.JsonOptions);
+        var json = JsonSerializer.Serialize(manifest, InstallJsonContext.Default.InstallManifest);
         json = ApplyToJson(json, extra);
-        return JsonSerializer.Deserialize<InstallManifest>(json, InstallManifest.JsonOptions)
+        return JsonSerializer.Deserialize(json, InstallJsonContext.Default.InstallManifest)
                ?? throw new InvalidOperationException("Failed to deserialize manifest after substitution.");
     }
 }

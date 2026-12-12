@@ -62,7 +62,7 @@ public static class InstallerBuildPipeline
         if (!File.Exists(schemaPath))
             schemaPath = Path.Combine(FindRepoSchema(), "v1.json");
         BuildLog.Info($"Validating manifest against schema ({schemaPath})…");
-        var json = JsonSerializer.Serialize(manifest, InstallManifest.JsonOptions);
+        var json = JsonSerializer.Serialize(manifest, InstallJsonContext.Default.InstallManifest);
         var diagnostics = ManifestJsonValidator.ValidateResult(json, schemaPath).Diagnostics
             .Concat(ManifestSemanticValidator.ValidateResult(manifest).Diagnostics);
         var prepared = ManifestDiagnosticPipeline.Prepare(diagnostics, yaml);
@@ -263,7 +263,7 @@ public static class InstallerBuildPipeline
         manifest.Build.Signing = null;
         try
         {
-            return JsonSerializer.Serialize(manifest, InstallManifest.JsonOptions);
+            return JsonSerializer.Serialize(manifest, InstallJsonContext.Default.InstallManifest);
         }
         finally
         {
