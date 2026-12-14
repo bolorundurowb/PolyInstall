@@ -732,7 +732,7 @@
   <div class="page-shell">
     <section class="hero" id="top">
       <div>
-        <span class="eyebrow">Documentation for PolyInstall 3.0.0</span>
+        <span class="eyebrow">Documentation for PolyInstall 3.1.0</span>
         <h1>Build native-feeling installers from one YAML manifest.</h1>
         <p class="hero-copy">
           PolyInstall is a cross-platform installer builder for teams that want predictable packaging without maintaining
@@ -772,7 +772,7 @@ polyinstall build manifest.yaml --base .
 
     <section class="stats-grid" aria-label="Project highlights">
       <div class="stat">
-        <strong>3.0.0</strong>
+        <strong>3.1.0</strong>
         <span>Source version covered by this guide.</span>
       </div>
       <div class="stat">
@@ -820,7 +820,7 @@ polyinstall build manifest.yaml --base .
 
           <div class="callout">
             <strong>Current project state</strong>
-            This documentation covers source version <code>3.0.0</code> and uses Avalonia 12 for the installer wizard. The release pipeline
+            This documentation covers source version <code>3.1.0</code> and uses Avalonia 12 for the installer wizard. The release pipeline
             publishes self-contained CLI zips for <code>win-x64</code>, <code>linux-x64</code>, and
             <code>osx-arm64</code>. Each CLI zip carries the wizard stub, the silent stub, and (on Windows) the uninstall
             stub for its own RID; separate <code>stubs-&lt;rid&gt;</code> archives are available when you need to build
@@ -846,8 +846,8 @@ polyinstall build manifest.yaml --base .
           </p>
 
           <div class="callout">
-            <strong>Changes in PolyInstall 3.0.0</strong>
-            <p>Check prerequisites before copying files, manage persistent environment variables across all three platforms, and uninstall with the original installer on Linux and macOS. See the <a href="#release-notes">release notes</a> for details.</p>
+            <strong>Changes in PolyInstall 3.1.0</strong>
+            <p>Installer stubs are smaller. The silent stub and the Windows uninstall helper are built with Native AOT on release builds, and the CLI is trimmed. Brotli and GZip payloads store ZIP entries before compression. Existing manifests, bundles, and install state are unchanged. See the <a href="#release-notes">release notes</a> for details.</p>
           </div>
 
           <div class="grid three">
@@ -905,7 +905,7 @@ polyinstall build manifest.yaml --base .
               </tr>
               <tr>
                 <td><code>PolyInstall.Runtime.Silent</code></td>
-                <td>The UI-less installer stub selected by <code>ui.mode: silent</code>. Contains no Avalonia or Skia code, so it is roughly 9 MB smaller.</td>
+                <td>The UI-less installer stub selected by <code>ui.mode: silent</code>. Contains no Avalonia or Skia code, and release builds publish it with Native AOT, so it is considerably smaller than the wizard stub.</td>
               </tr>
               <tr>
                 <td><code>PolyInstall.UI</code></td>
@@ -1816,7 +1816,7 @@ polyinstall build &lt;manifest.yaml&gt; [--base &lt;dir&gt;] [--stubs &lt;dir&gt
               <h3>Option 1: <code>ui.mode: silent</code></h3>
               <p>
                 The build uses <code>PolyInstall.Runtime.Silent</code>, a console stub with no Avalonia or Skia code.
-                Installers are roughly 9 MB smaller and are always silent; <code>--silent</code> is implied. Choose this
+                Installers are considerably smaller than wizard installers and are always silent; <code>--silent</code> is implied. Choose this
                 for server software, agents, CLIs, and anything deployed by automation.
               </p>
             </div>
@@ -2635,7 +2635,7 @@ jobs:
               <tr>
                 <td><code>ui.mode</code></td>
                 <td>string</td>
-                <td><code>wizard</code> (default) builds with the Avalonia wizard stub. <code>silent</code> builds with the UI-less stub, roughly 9 MB smaller, which always runs unattended.</td>
+                <td><code>wizard</code> (default) builds with the Avalonia wizard stub. <code>silent</code> builds with the UI-less stub, considerably smaller than the wizard stub, which always runs unattended.</td>
                 <td>Use <code>silent</code> for agents, servers, and automated deployment. See <a href="#silent-installs">Silent installs</a>. Unknown values fail with <code>PI144</code>.</td>
               </tr>
               <tr>
@@ -3447,6 +3447,16 @@ files:
 
           <div class="grid">
             <div class="card">
+              <h3>v3.1.0</h3>
+              <ul>
+                <li>Installer stubs use source-generated JSON metadata with reflection fallback disabled, which reduces their size.</li>
+                <li>Release builds publish the silent stub and the Windows uninstall helper with size-optimised Native AOT.</li>
+                <li>Release builds trim the <code>polyinstall</code> CLI. In a local win-x64 build the CLI drops from about 47 MiB to about 20 MiB.</li>
+                <li>Brotli and GZip payloads store ZIP entries before compression, which reduces installer size. Allow temporary disk space for the ZIP and the extracted files.</li>
+                <li>Manifests, installer bundles, and install state formats are unchanged.</li>
+              </ul>
+            </div>
+            <div class="card">
               <h3>v3.0.0</h3>
               <ul>
                 <li>Build the self-contained CLI and installers with .NET 11.</li>
@@ -3580,7 +3590,7 @@ dotnet run --project src/PolyInstall.Cli/PolyInstall.Cli.csproj -- build example
       <p>
         PolyInstall documentation page styled from the embedded logo palette:
         ink <code>#0e1116</code>, plum <code>#6C0450</code>, paper <code>#f5f3ee</code>, and rule <code>#d8d4c8</code>.
-        Last reviewed against source version <code>3.0.0</code> on 9 Dec 2026.
+        Last reviewed against source version <code>3.1.0</code> on 14 Dec 2026.
       </p>
     </footer>
   </div>
