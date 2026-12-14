@@ -116,10 +116,11 @@ jobs:
           -c Release
           -r ${{ matrix.rid }}
           --self-contained true
+          -p:PublishTrimmed=true
           -p:PublishSingleFile=true
           -p:EnableCompressionInSingleFile=true
           -p:IncludeNativeLibrariesForSelfExtract=true
-          -p:DebugType=embedded
+          -p:DebugType=none
           -o "./publish/${{ matrix.artifact }}"
 
       - name: Install llvm-lipo for macOS native thinning

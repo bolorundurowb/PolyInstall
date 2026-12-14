@@ -122,7 +122,7 @@ try
                 }
                 if (!File.Exists(schemaPath))
                     throw new FileNotFoundException("Could not find schema/v1.json (looked next to CLI and parent directories).");
-                var json = JsonSerializer.Serialize(m, InstallManifest.JsonOptions);
+                var json = JsonSerializer.Serialize(m, InstallJsonContext.Default.InstallManifest);
                 var diagnostics = ManifestJsonValidator.ValidateResult(json, schemaPath).Diagnostics
                     .Concat(ManifestSemanticValidator.ValidateResult(m).Diagnostics);
                 var prepared = ManifestDiagnosticPipeline.Prepare(diagnostics, yaml);
@@ -144,12 +144,7 @@ try
             var result = await InstallerBuildPipeline.RunAsync(manifestPath, basePath, stubsDir, CancellationToken.None);
             if (jsonFlag || !string.IsNullOrEmpty(outputManifestPath))
             {
-                var jsonOptions = new JsonSerializerOptions
-                {
-                    PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower,
-                    WriteIndented = true,
-                };
-                var json = JsonSerializer.Serialize(result, jsonOptions);
+                var json = JsonSerializer.Serialize(result, CliJsonContext.Default.BuildOutputManifest);
                 if (jsonFlag)
                     Console.WriteLine(json);
                 if (!string.IsNullOrEmpty(outputManifestPath))

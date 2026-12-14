@@ -309,4 +309,57 @@ public class ManifestYamlTests
         mode!.ToString().Must().Be("755");
         ManifestSemanticValidator.Validate(m);
     }
+
+    [Fact]
+    public void Parse_ShouldPreserveUntypedTaskParameters_WhenNestedListsMapsNullsAndAliasesArePresent()
+    {
+        var yaml = """
+            metadata:
+              name: T
+              version: 1.0.0
+            build:
+              targets:
+                - linux-x64
+            files:
+              - source_dir: .
+                include:
+                  - "*.txt"
+            tasks:
+              post_install:
+                - action: custom_task
+                  parameters:
+                    flag_str: true
+                    num_str: 42
+                    empty_val: null
+                    tilde_val: ~
+                    shared: &shared_args
+                      - "--verbose"
+                      - "123"
+                    aliased: *shared_args
+                    nested:
+                      inner_key: inner_value
+                      inner_list:
+                        - a
+                        - b
+            """;
+
+        var m = ManifestYaml.Parse(yaml);
+        var parameters = m.Tasks!.PostInstall![0].Parameters!;
+
+        parameters["flag_str"].Must().Be("true");
+        parameters["num_str"].Must().Be("42");
+        parameters["empty_val"].Must().BeNull();
+        parameters["tilde_val"].Must().BeNull();
+
+        var shared = Xunit.Assert.IsType<List<object?>>(parameters["shared"]);
+        shared.Must().BeEquivalentTo(new object?[] { "--verbose", "123" });
+
+        var aliased = Xunit.Assert.IsType<List<object?>>(parameters["aliased"]);
+        aliased.Must().BeEquivalentTo(new object?[] { "--verbose", "123" });
+
+        var nested = Xunit.Assert.IsType<Dictionary<string, object?>>(parameters["nested"]);
+        nested["inner_key"].Must().Be("inner_value");
+        var innerList = Xunit.Assert.IsType<List<object?>>(nested["inner_list"]);
+        innerList.Must().BeEquivalentTo(new object?[] { "a", "b" });
+    }
 }

@@ -5,5 +5,7 @@
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="PolyInstall.Core.Tests" />
+    <InternalsVisibleTo Include="PolyInstall.Core.Build" />
+    <InternalsVisibleTo Include="polyinstall" />
   </ItemGroup>
 </Project>
