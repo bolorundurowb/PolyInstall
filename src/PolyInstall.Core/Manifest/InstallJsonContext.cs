@@ -9,6 +9,7 @@ namespace PolyInstall.Manifest;
 /// (<c>install-state.json</c>, <c>embedded-manifest.json</c>).
 /// </summary>
 [JsonSourceGenerationOptions(
+    GenerationMode = JsonSourceGenerationMode.Metadata,
     PropertyNamingPolicy = JsonKnownNamingPolicy.SnakeCaseLower,
     DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
     WriteIndented = true)]
