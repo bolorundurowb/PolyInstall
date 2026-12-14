@@ -190,4 +190,117 @@ public class InstallStateIoTests
             try { Directory.Delete(installRoot, true); } catch { }
         }
     }
+
+    [Fact]
+    public void WriteEmbeddedManifest_ShouldPreserveNestedTaskParameters_WhenDeserializedFromJson()
+    {
+        var installRoot = TestHelpers.NewTempDir();
+        try
+        {
+            const string manifestJson = """
+                {
+                  "metadata": { "name": "NestedApp", "version": "1.2.3" },
+                  "build": { "targets": ["windows-x64"] },
+                  "tasks": {
+                    "post_install": [
+                      {
+                        "action": "run_command",
+                        "parameters": {
+                          "command": "tool.exe",
+                          "args": ["--flag", "value", 42, true, null],
+                          "env": {
+                            "MODE": "production",
+                            "NESTED": { "depth": 2, "items": ["a", "b"] }
+                          },
+                          "optional": null
+                        }
+                      }
+                    ]
+                  }
+                }
+                """;
+
+            var manifest = JsonSerializer.Deserialize(manifestJson, InstallJsonContext.Default.InstallManifest);
+            Xunit.Assert.NotNull(manifest);
+
+            InstallStateIo.WriteEmbeddedManifest(installRoot, manifest);
+            var read = InstallStateIo.ReadEmbeddedManifest(installRoot);
+
+            Xunit.Assert.NotNull(read.Tasks?.PostInstall);
+            var task = read.Tasks.PostInstall[0];
+            task.Action.Must().Be("run_command");
+            Xunit.Assert.NotNull(task.Parameters);
+
+            var args = (JsonElement)task.Parameters["args"]!;
+            args.ValueKind.Must().Be(JsonValueKind.Array);
+            args.GetArrayLength().Must().Be(5);
+            args[0].GetString().Must().Be("--flag");
+            args[2].GetInt32().Must().Be(42);
+            args[3].GetBoolean().Must().BeTrue();
+            args[4].ValueKind.Must().Be(JsonValueKind.Null);
+
+            var env = (JsonElement)task.Parameters["env"]!;
+            env.GetProperty("MODE").GetString().Must().Be("production");
+            var nested = env.GetProperty("NESTED");
+            nested.GetProperty("depth").GetInt32().Must().Be(2);
+            nested.GetProperty("items")[1].GetString().Must().Be("b");
+            task.Parameters["optional"].Must().BeNull();
+        }
+        finally
+        {
+            TestHelpers.TryDeleteDirectory(installRoot);
+        }
+    }
+
+    [Fact]
+    public void ReadState_ShouldPreserveExistingInstallStateDocument_WhenDeserializedFromDisk()
+    {
+        var installRoot = TestHelpers.NewTempDir();
+        try
+        {
+            var statePath = InstallStatePaths.InstallStatePath(installRoot);
+            Directory.CreateDirectory(Path.GetDirectoryName(statePath)!);
+            File.WriteAllText(statePath, """
+                {
+                  "product_id": "{11111111-2222-3333-4444-555555555555}",
+                  "display_name": "ExistingApp",
+                  "display_version": "1.0.0",
+                  "install_location": "{AppDir}",
+                  "install_scope": "user",
+                  "selected_features": ["core", "cli"],
+                  "payload_files": ["app.exe", "config/default.json"],
+                  "registered_services": [
+                    { "name": "existing-svc", "scope": "user" }
+                  ],
+                  "environment_variables": [
+                    { "name": "EXISTING_HOME", "scope": "user", "previous_value": null }
+                  ]
+                }
+                """);
+
+            var state = InstallStateIo.ReadState(installRoot);
+            state.DisplayName.Must().Be("ExistingApp");
+            state.SelectedFeatures.Must().BeEquivalentTo(["core", "cli"]);
+            state.PayloadFiles.Must().BeEquivalentTo(["app.exe", "config/default.json"]);
+            var services = state.RegisteredServices;
+            Xunit.Assert.NotNull(services);
+            services.Must().HaveCount(1);
+            services[0].Name.Must().Be("existing-svc");
+
+            var envVars = state.EnvironmentVariables;
+            Xunit.Assert.NotNull(envVars);
+            envVars.Must().HaveCount(1);
+            envVars[0].Name.Must().Be("EXISTING_HOME");
+
+            InstallStateIo.WriteState(installRoot, state);
+            var roundTripped = InstallStateIo.ReadState(installRoot);
+            roundTripped.DisplayVersion.Must().Be("1.0.0");
+            Xunit.Assert.NotNull(roundTripped.RegisteredServices);
+            roundTripped.RegisteredServices[0].Name.Must().Be("existing-svc");
+        }
+        finally
+        {
+            TestHelpers.TryDeleteDirectory(installRoot);
+        }
+    }
 }
