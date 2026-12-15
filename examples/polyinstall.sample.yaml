@@ -27,6 +27,7 @@ build:
   #     certificate_password_env: WINDOWS_CERT_PASSWORD
   #     timestamp_url: "http://timestamp.digicert.com"
   #   macos:
+  #     # Sign on macOS with a single-architecture stub. The CLI verifies the signed installer before packaging a DMG.
   #     identity: "Developer ID Application: Example Corp"
   #     keychain: "${MACOS_KEYCHAIN_PATH}"
   #     notarization_profile: "polyinstall-notary"    # optional; requires macos.package: dmg

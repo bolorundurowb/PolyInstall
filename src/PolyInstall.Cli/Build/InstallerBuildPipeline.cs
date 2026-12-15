@@ -170,9 +170,13 @@ public static class InstallerBuildPipeline
             var sanitizedProductName = SanitizeProductName(manifest.Metadata.Name);
             var outName = ResolveOutputName(manifest, target, ext);
             var outPath = Path.Combine(outDir, outName);
+            var macOsSigning = target.StartsWith("osx-", StringComparison.OrdinalIgnoreCase)
+                ? manifest.Build.Signing?.Macos
+                : null;
             var manifestJson = SerializeRuntimeManifest(manifest);
             var targetFiles = new List<(string EntryName, string FullPath)>(baseFiles);
             var temporaryPaths = new List<string>();
+            DirectoryInfo? signingDirectory = null;
             try
             {
                 await AddTargetSpecificFilesAsync(targetFiles, manifest, stubRoot, rid, temporaryPaths, ct);
@@ -185,15 +189,45 @@ public static class InstallerBuildPipeline
                 BuildLog.Info($"Compressed payload: {BuildLog.FormatBytes(compressedPayloadLength)}");
 
                 BuildLog.Info($"Writing installer: {outPath}");
-                await using (var stubFs = File.OpenRead(stubPath))
-                await using (var payloadFs = File.OpenRead(compressedPayloadPath))
-                await using (var outFs = File.Create(outPath))
+                var writePath = outPath;
+                if (macOsSigning is not null)
                 {
-                    await stubFs.CopyToAsync(outFs, ct);
+                    signingDirectory = Directory.CreateTempSubdirectory("polyinstall-sign-");
+                    writePath = Path.Combine(signingDirectory.FullName, Path.GetFileName(outPath));
+                    File.Copy(stubPath, writePath);
+                    await InstallerSigner.RemoveMacOsExecutableSignatureAsync(writePath, macOsSigning, ct);
+                }
+
+                var usesJit = false;
+                await using (var payloadFs = File.OpenRead(compressedPayloadPath))
+                await using (var outFs = macOsSigning is null
+                                 ? File.Create(writePath)
+                                 : File.Open(writePath, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+                {
+                    if (macOsSigning is null)
+                    {
+                        await using var stubFs = File.OpenRead(stubPath);
+                        await stubFs.CopyToAsync(outFs, ct);
+                    }
+
+                    var stubLength = outFs.Length;
+                    usesJit = macOsSigning is not null && MacOsMachO.UsesJit(outFs, ct);
+                    outFs.Position = stubLength;
                     var mBytes = Encoding.UTF8.GetBytes(manifestJson);
                     await outFs.WriteAsync(mBytes, ct);
                     await payloadFs.CopyToAsync(outFs, ct);
                     InstallPayloadTrailer.WriteFooter(outFs, mBytes.Length, compressedPayloadLength);
+                    if (macOsSigning is not null)
+                        MacOsMachO.ExtendLinkEdit(outFs, stubLength);
+                }
+
+                if (macOsSigning is not null)
+                {
+                    BuildLog.Info("Signing macOS installer executable…");
+                    await InstallerSigner.SignMacOsInstallerAsync(writePath, macOsSigning, usesJit, ct);
+                    await InstallerSigner.VerifyMacOsExecutableAsync(writePath, macOsSigning, ct);
+                    File.Move(writePath, outPath, overwrite: true);
+                    BuildLog.Info("Signed and verified macOS installer executable.");
                 }
 
                 var totalSize = new FileInfo(outPath).Length;
@@ -204,14 +238,6 @@ public static class InstallerBuildPipeline
                     BuildLog.Info("Signing Windows installer…");
                     await InstallerSigner.SignWindowsAsync(outPath, windowsSigning, ct);
                     BuildLog.Info("Signed Windows installer.");
-                }
-
-                if (target.StartsWith("osx-", StringComparison.OrdinalIgnoreCase)
-                    && manifest.Build.Signing?.Macos is { } macOsSigning)
-                {
-                    BuildLog.Info("Signing macOS installer executable…");
-                    await InstallerSigner.SignMacOsExecutableAsync(outPath, macOsSigning, ct);
-                    BuildLog.Info("Signed macOS installer executable.");
                 }
 
                 var finalInstallerSize = new FileInfo(outPath).Length;
@@ -246,6 +272,7 @@ public static class InstallerBuildPipeline
             {
                 foreach (var path in temporaryPaths)
                     TryDelete(path);
+                signingDirectory?.Delete(recursive: true);
             }
         }
 

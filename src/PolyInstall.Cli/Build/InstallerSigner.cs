@@ -89,6 +89,40 @@ public static class InstallerSigner
         return (runner ?? new SigningToolRunner()).RunAsync(command, ct);
     }
 
+    internal static Task RemoveMacOsExecutableSignatureAsync(
+        string filePath, MacOsSigningOptions options, CancellationToken ct) =>
+        new SigningToolRunner().RunAsync(
+            new SigningCommand(ResolveCodesign(options), ["--remove-signature", filePath],
+                "Removing the macOS stub signature", new HashSet<string>()), ct);
+
+    internal static async Task SignMacOsInstallerAsync(
+        string filePath, MacOsSigningOptions options, bool usesJit, CancellationToken ct)
+    {
+        if (!usesJit)
+        {
+            await SignMacOsExecutableAsync(filePath, options, ct);
+            return;
+        }
+
+        // Hardened runtime requires explicit permission for CoreCLR to create JIT code on macOS.
+        var entitlementsPath = Path.Join(Path.GetDirectoryName(filePath), Path.ChangeExtension(Path.GetRandomFileName(), ".plist"));
+        await File.WriteAllTextAsync(entitlementsPath, """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+            <plist version="1.0"><dict>
+              <key>com.apple.security.cs.allow-jit</key><true/>
+            </dict></plist>
+            """, ct);
+        var command = BuildMacOsCodeSignCommand(filePath, options, "Signing macOS executable", entitlementsPath);
+        await new SigningToolRunner().RunAsync(command, ct);
+    }
+
+    internal static Task VerifyMacOsExecutableAsync(
+        string filePath, MacOsSigningOptions options, CancellationToken ct) =>
+        new SigningToolRunner().RunAsync(
+            new SigningCommand(ResolveCodesign(options), ["--verify", "--strict", filePath],
+                "Verifying the macOS installer signature", new HashSet<string>()), ct);
+
     public static async Task SignMacOsDmgAsync(
         string dmgPath,
         MacOsSigningOptions options,
@@ -162,7 +196,14 @@ public static class InstallerSigner
     public static SigningCommand BuildMacOsCodeSignCommand(
         string filePath,
         MacOsSigningOptions options,
-        string description)
+        string description) =>
+        BuildMacOsCodeSignCommand(filePath, options, description, null);
+
+    private static SigningCommand BuildMacOsCodeSignCommand(
+        string filePath,
+        MacOsSigningOptions options,
+        string description,
+        string? entitlementsPath)
     {
         var args = new List<string>
         {
@@ -183,14 +224,22 @@ public static class InstallerSigner
             args.Add("--keychain");
             args.Add(options.Keychain);
         }
+        if (entitlementsPath is not null)
+        {
+            args.Add("--entitlements");
+            args.Add(entitlementsPath);
+        }
 
         args.Add(filePath);
         return new SigningCommand(
-            string.IsNullOrWhiteSpace(options.CodesignPath) ? "codesign" : options.CodesignPath,
+            ResolveCodesign(options),
             args,
             description,
             new HashSet<string>());
     }
+
+    private static string ResolveCodesign(MacOsSigningOptions options) =>
+        string.IsNullOrWhiteSpace(options.CodesignPath) ? "codesign" : options.CodesignPath;
 
     public static SigningCommand BuildMacOsNotarySubmitCommand(string dmgPath, MacOsSigningOptions options)
     {

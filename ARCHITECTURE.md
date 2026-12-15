@@ -112,6 +112,11 @@ Per `build.targets` entry:
 7. Optionally sign (Windows `signtool`, macOS `codesign` / `notarytool`).
 8. Optionally package AppImage (`AppImagePackager`, Linux host + `mksquashfs`) or DMG (`DmgPackager`, macOS host + `hdiutil`).
 
+For signed macOS targets, the CLI removes the original signature from a copy of the stub before appending the bundle.
+It extends the Mach-O `__LINKEDIT` segment to include the bundle, then signs and strictly verifies the executable
+before publishing it. The new signature follows the existing payload footer. This requires a thin arm64 or x64 stub.
+The CLI adds the JIT entitlement to single-file JIT stubs so they can launch under the hardened runtime.
+
 Manifest target tokens map to .NET RIDs via `RidMapping` (e.g. `windows-x64` → `win-x64`).
 
 ### SVG logo rasterisation
