@@ -74,6 +74,15 @@ runs:
 
         # register_arp: false keeps this independent of PolyInstall.Uninstall, which neither CI callers
         # nor every release RID necessarily publish for this smoke.
+        $macSigning = @()
+        if ($IsMacOS) {
+          $macSigning = @(
+            '  signing:'
+            '    macos:'
+            '      identity: "-"'
+            '      timestamp: false'
+          )
+        }
         $manifestLines = @(
           'metadata:'
           '  name: SilentSmoke'
@@ -87,6 +96,7 @@ runs:
           '  windows:'
           '    install_scope: user'
           '    register_arp: false'
+          $macSigning
           'ui:'
           '  mode: silent'
           '  wizard_steps:'
@@ -111,14 +121,18 @@ runs:
 
         $installer = Get-ChildItem -Path (Join-Path $work 'dist') -File | Select-Object -First 1
         if ($null -eq $installer) { throw "Silent installer was not produced under dist/" }
-        if ($IsLinux -or $IsMacOS) { chmod +x $installer.FullName }
+        if ($IsMacOS) {
+          & codesign --verify --strict $installer.FullName
+          if ($LASTEXITCODE -ne 0) { throw "Silent installer signature failed strict verification" }
+        }
+        if ($IsLinux) { chmod +x $installer.FullName }
 
         $installDir = Join-Path $work 'install-root'
         New-Item -ItemType Directory -Path $installDir | Out-Null
         $exitCode = Invoke-Stub -Path $installer.FullName -Arguments @('--install-dir', $installDir, '--features', 'extras')
         if ($exitCode -ne 0) { throw "Silent installer failed with exit $exitCode" }
-        if (!(Test-Path -LiteralPath (Join-Path $installDir 'hello.txt'))) {
-          throw "Silent install did not copy hello.txt"
+        if ((Get-Content -LiteralPath (Join-Path $installDir 'hello.txt')) -cne 'hello-silent') {
+          throw "Silent install did not preserve the payload contents"
         }
         if (!(Test-Path -LiteralPath (Join-Path $installDir 'extra.txt'))) {
           throw "Silent install did not copy selected feature file extra.txt"
@@ -168,7 +182,11 @@ runs:
         & $polyinstallPath build $wizardManifest --base $work --stubs $stubsDir
         if ($LASTEXITCODE -ne 0) { throw "polyinstall build (wizard) failed with exit $LASTEXITCODE" }
         $wizardInstaller = Get-ChildItem -Path (Join-Path $work 'dist') -File | Select-Object -First 1
-        if ($IsLinux -or $IsMacOS) { chmod +x $wizardInstaller.FullName }
+        if ($IsMacOS) {
+          & codesign --verify --strict $wizardInstaller.FullName
+          if ($LASTEXITCODE -ne 0) { throw "Wizard installer signature failed strict verification" }
+        }
+        if ($IsLinux) { chmod +x $wizardInstaller.FullName }
         $exitCode = Invoke-Stub -Path $wizardInstaller.FullName -Arguments @('--silent', '--install-dir', $installDir2)
         if ($exitCode -ne 0) { throw "Wizard stub --silent failed with exit $exitCode" }
         if (!(Test-Path -LiteralPath (Join-Path $installDir2 'hello.txt'))) {

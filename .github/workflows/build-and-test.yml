@@ -186,7 +186,7 @@ jobs:
       # End-to-end regression coverage for the bundle trailer, extraction, and silent install on every PR —
       # the release workflow is the only place this ran before, so a break here only showed up once a release
       # was cut. Real runtime stubs (not the setup-action placeholder fixtures above) for the host RID only;
-      # thinning/signing/ARP are release-pipeline concerns, not functional-smoke concerns.
+      # macOS also exercises ad hoc signing with the real stubs.
       - name: Publish runtime stubs for silent smoke
         shell: bash
         run: |

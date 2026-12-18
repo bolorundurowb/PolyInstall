@@ -77,6 +77,8 @@ packaging and uninstall trade-offs.
 
 Built files land under `build.output_dir` from the manifest (relative to `--base`). For CI integration, signing,
 manifest schema, and building from source, see the [documentation](https://bolorundurowb.github.io/PolyInstall/).
+On macOS, the CLI signs and verifies the complete installer when `build.signing.macos` is configured. Use a
+single-architecture arm64 or x64 stub for each target.
 
 ### GitHub Actions
 
