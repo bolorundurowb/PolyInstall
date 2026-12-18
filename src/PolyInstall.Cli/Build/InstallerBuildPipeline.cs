@@ -19,16 +19,19 @@ namespace PolyInstall.Cli.Build;
 /// </summary>
 public static class InstallerBuildPipeline
 {
-    public static async Task<BuildOutputManifest> RunAsync(
+    public static Task<BuildOutputManifest> RunAsync(
         string manifestPath,
         string baseDirectory,
         string? stubsRoot,
-        CancellationToken ct)
+        CancellationToken ct) => RunAsync(manifestPath, baseDirectory, stubsRoot, ct, new SigningToolRunner());
+
+    internal static async Task<BuildOutputManifest> RunAsync(
+        string manifestPath, string baseDirectory, string? stubsRoot, CancellationToken ct, ISigningProcessRunner signingRunner)
     {
         var buildTempPaths = new List<string>();
         try
         {
-            return await RunCoreAsync(manifestPath, baseDirectory, stubsRoot, buildTempPaths, ct);
+            return await RunCoreAsync(manifestPath, baseDirectory, stubsRoot, buildTempPaths, ct, signingRunner);
         }
         finally
         {
@@ -42,7 +45,8 @@ public static class InstallerBuildPipeline
         string baseDirectory,
         string? stubsRoot,
         List<string> buildTempPaths,
-        CancellationToken ct)
+        CancellationToken ct,
+        ISigningProcessRunner signingRunner)
     {
         baseDirectory = Path.GetFullPath(baseDirectory);
         manifestPath = Path.GetFullPath(manifestPath);
@@ -195,7 +199,7 @@ public static class InstallerBuildPipeline
                     signingDirectory = Directory.CreateTempSubdirectory("polyinstall-sign-");
                     writePath = Path.Combine(signingDirectory.FullName, Path.GetFileName(outPath));
                     File.Copy(stubPath, writePath);
-                    await InstallerSigner.RemoveMacOsExecutableSignatureAsync(writePath, macOsSigning, ct);
+                    await InstallerSigner.RemoveMacOsExecutableSignatureAsync(writePath, macOsSigning, ct, signingRunner);
                 }
 
                 var usesJit = false;
@@ -224,8 +228,8 @@ public static class InstallerBuildPipeline
                 if (macOsSigning is not null)
                 {
                     BuildLog.Info("Signing macOS installer executable…");
-                    await InstallerSigner.SignMacOsInstallerAsync(writePath, macOsSigning, usesJit, ct);
-                    await InstallerSigner.VerifyMacOsExecutableAsync(writePath, macOsSigning, ct);
+                    await InstallerSigner.SignMacOsInstallerAsync(writePath, macOsSigning, usesJit, ct, signingRunner);
+                    await InstallerSigner.VerifyMacOsExecutableAsync(writePath, macOsSigning, ct, signingRunner);
                     File.Move(writePath, outPath, overwrite: true);
                     BuildLog.Info("Signed and verified macOS installer executable.");
                 }

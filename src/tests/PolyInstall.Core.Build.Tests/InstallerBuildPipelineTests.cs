@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.IO.Compression;
 using System.Text.Json;
 using PolyInstall.Cli.Build;
@@ -72,6 +73,95 @@ public sealed class InstallerBuildPipelineTests : IDisposable
         else
             (await build.ThrowsAsync<InvalidOperationException>()).WithMessageContaining(diagnostic);
         File.Exists(Path.Combine(root.FullName, "dist", "Sample-1.2.3-windows-x64.exe")).Must().BeFalse();
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task RunAsync_ShouldPublishOnlyVerifiedMacOsInstaller_WhenSigningRequested(bool usesJit, bool failsVerification)
+    {
+        var manifestPath = WriteManifest();
+        var yaml = File.ReadAllText(manifestPath).ReplaceLineEndings("\n")
+            .Replace("targets: [windows-x64, linux-x64]", "targets: [osx-arm64]", StringComparison.Ordinal)
+            .Replace("  windows:\n    register_arp: true", "  signing:\n    macos:\n      identity: '-'\n      timestamp: false\n      codesign_path: custom-codesign", StringComparison.Ordinal);
+        File.WriteAllText(manifestPath, yaml);
+        WriteStub("osx-arm64", "PolyInstall.Runtime.Silent");
+        var stubPath = Path.Combine(root.FullName, "stubs", "osx-arm64", "PolyInstall.Runtime.Silent");
+        var stub = File.ReadAllBytes(stubPath);
+        BinaryPrimitives.WriteUInt32LittleEndian(stub, 0xfeedfacf);
+        BinaryPrimitives.WriteUInt32LittleEndian(stub.AsSpan(4), 0x0100000c);
+        BinaryPrimitives.WriteUInt32LittleEndian(stub.AsSpan(16), 1);
+        BinaryPrimitives.WriteUInt32LittleEndian(stub.AsSpan(20), 72);
+        BinaryPrimitives.WriteUInt32LittleEndian(stub.AsSpan(32), 0x19);
+        BinaryPrimitives.WriteUInt32LittleEndian(stub.AsSpan(36), 72);
+        "__LINKEDIT"u8.CopyTo(stub.AsSpan(40));
+        BinaryPrimitives.WriteUInt64LittleEndian(stub.AsSpan(72), 128);
+        BinaryPrimitives.WriteUInt64LittleEndian(stub.AsSpan(80), (ulong)stub.Length - 128);
+        if (usesJit)
+        {
+            BinaryPrimitives.WriteInt64LittleEndian(stub.AsSpan(256), 512);
+            Convert.FromHexString("8b1202b96a612038727b930214d7a03213f5b9e6efae3318ee3b2dce24b36aae")
+                .CopyTo(stub, 264);
+        }
+        File.WriteAllBytes(stubPath, stub);
+        var runner = new MacOsSigningRunner(usesJit, failsVerification);
+        var outputPath = Path.Combine(root.FullName, "dist", "Sample-1.2.3-osx-arm64");
+        var build = () => InstallerBuildPipeline.RunAsync(manifestPath, root.FullName, null, CancellationToken.None, runner);
+
+        if (failsVerification)
+        {
+            (await build.ThrowsAsync<InvalidOperationException>()).WithMessageContaining("Signature verification failed");
+            File.Exists(outputPath).Must().BeFalse();
+        }
+        else
+        {
+            await build();
+            File.Exists(outputPath).Must().BeTrue();
+            var (manifest, payload) = InstallBundleReader.ReadFromSeekableFile(outputPath);
+            using var archive = new ZipArchive(new MemoryStream(InstallBundleReader.DecompressPayload(manifest, payload)));
+            using var reader = new StreamReader(archive.Entries.Single().Open());
+            reader.ReadToEnd().Must().Be("application");
+        }
+
+        runner.Commands.SequenceEqual(["--remove-signature", "--force", "--verify"]).Must().BeTrue();
+        Directory.Exists(runner.StagingDirectory).Must().BeFalse();
+        File.ReadAllBytes(stubPath).SequenceEqual(stub).Must().BeTrue();
+    }
+
+    private sealed class MacOsSigningRunner(bool usesJit, bool failsVerification) : ISigningProcessRunner
+    {
+        public List<string> Commands { get; } = [];
+        public string? StagingDirectory { get; private set; }
+
+        public Task RunAsync(SigningCommand command, CancellationToken ct)
+        {
+            command.FileName.Must().Be("custom-codesign");
+            var path = command.Arguments[^1];
+            StagingDirectory = Path.GetDirectoryName(path);
+            Commands.Add(command.Arguments[0]);
+            if (command.Arguments[0] == "--force")
+            {
+                var args = command.Arguments.ToList();
+                args.Contains("--entitlements").Must().Be(usesJit);
+                if (usesJit)
+                    File.ReadAllText(args[args.IndexOf("--entitlements") + 1]).Must().Contain("com.apple.security.cs.allow-jit");
+                using var stream = File.Open(path, FileMode.Open, FileAccess.ReadWrite);
+                var bytes = new byte[8];
+                stream.Position = 80;
+                stream.ReadExactly(bytes);
+                BinaryPrimitives.ReadUInt64LittleEndian(bytes).Must().Be((ulong)stream.Length - 128);
+                stream.Seek(0, SeekOrigin.End);
+                stream.Write("simulated signature"u8);
+            }
+            if (command.Arguments[0] == "--verify")
+            {
+                command.Arguments[1].Must().Be("--strict");
+                if (failsVerification)
+                    throw new InvalidOperationException("Signature verification failed");
+            }
+            return Task.CompletedTask;
+        }
     }
 
     [Fact]

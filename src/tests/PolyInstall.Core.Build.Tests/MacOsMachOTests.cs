@@ -22,6 +22,47 @@ public sealed class MacOsMachOTests
     }
 
     [Theory]
+    [InlineData(0, 0)]
+    [InlineData(4, 1)]
+    [InlineData(16, 0)]
+    [InlineData(20, 8)]
+    [InlineData(20, 256)]
+    [InlineData(32, 0x1d)]
+    [InlineData(32, 0)]
+    [InlineData(36, 4)]
+    [InlineData(36, 7)]
+    [InlineData(36, 16)]
+    [InlineData(36, 80)]
+    [InlineData(72, 0)]
+    [InlineData(72, 256)]
+    [InlineData(80, 1)]
+    public void ExtendLinkEdit_ShouldRejectInvalidMachO_WhenLayoutCannotBeSigned(int offset, int value)
+    {
+        var stub = new byte[256];
+        BinaryPrimitives.WriteUInt32LittleEndian(stub, 0xfeedfacf);
+        BinaryPrimitives.WriteUInt32LittleEndian(stub.AsSpan(4), 0x0100000c);
+        BinaryPrimitives.WriteUInt32LittleEndian(stub.AsSpan(16), 1);
+        BinaryPrimitives.WriteUInt32LittleEndian(stub.AsSpan(20), 72);
+        BinaryPrimitives.WriteUInt32LittleEndian(stub.AsSpan(32), 0x19);
+        BinaryPrimitives.WriteUInt32LittleEndian(stub.AsSpan(36), 72);
+        "__LINKEDIT"u8.CopyTo(stub.AsSpan(40));
+        BinaryPrimitives.WriteUInt64LittleEndian(stub.AsSpan(72), 128);
+        BinaryPrimitives.WriteUInt64LittleEndian(stub.AsSpan(80), 128);
+        BinaryPrimitives.WriteInt32LittleEndian(stub.AsSpan(offset), value);
+        using var executable = new MemoryStream(stub);
+
+        Action extend = () => MacOsMachO.ExtendLinkEdit(executable, stub.Length);
+        extend.Throws<InvalidOperationException>().WithMessageContaining("Cannot sign this macOS installer");
+    }
+
+    [Fact]
+    public void UsesJit_ShouldReturnFalse_WhenStubIsTooShortForBundleMarker()
+    {
+        using var stub = new MemoryStream([1, 2, 3]);
+        MacOsMachO.UsesJit(stub, CancellationToken.None).Must().BeFalse();
+    }
+
+    [Theory]
     [InlineData(0x0100000cu, 16_384ul)]
     [InlineData(0x01000007u, 4_096ul)]
     public void ExtendLinkEdit_ShouldCoverBundleWithoutChangingFooter_WhenStubHasTerminalLinkEdit(

@@ -90,17 +90,17 @@ public static class InstallerSigner
     }
 
     internal static Task RemoveMacOsExecutableSignatureAsync(
-        string filePath, MacOsSigningOptions options, CancellationToken ct) =>
-        new SigningToolRunner().RunAsync(
+        string filePath, MacOsSigningOptions options, CancellationToken ct, ISigningProcessRunner runner) =>
+        runner.RunAsync(
             new SigningCommand(ResolveCodesign(options), ["--remove-signature", filePath],
                 "Removing the macOS stub signature", new HashSet<string>()), ct);
 
     internal static async Task SignMacOsInstallerAsync(
-        string filePath, MacOsSigningOptions options, bool usesJit, CancellationToken ct)
+        string filePath, MacOsSigningOptions options, bool usesJit, CancellationToken ct, ISigningProcessRunner runner)
     {
         if (!usesJit)
         {
-            await SignMacOsExecutableAsync(filePath, options, ct);
+            await SignMacOsExecutableAsync(filePath, options, ct, runner);
             return;
         }
 
@@ -114,12 +114,12 @@ public static class InstallerSigner
             </dict></plist>
             """, ct);
         var command = BuildMacOsCodeSignCommand(filePath, options, "Signing macOS executable", entitlementsPath);
-        await new SigningToolRunner().RunAsync(command, ct);
+        await runner.RunAsync(command, ct);
     }
 
     internal static Task VerifyMacOsExecutableAsync(
-        string filePath, MacOsSigningOptions options, CancellationToken ct) =>
-        new SigningToolRunner().RunAsync(
+        string filePath, MacOsSigningOptions options, CancellationToken ct, ISigningProcessRunner runner) =>
+        runner.RunAsync(
             new SigningCommand(ResolveCodesign(options), ["--verify", "--strict", filePath],
                 "Verifying the macOS installer signature", new HashSet<string>()), ct);
 
