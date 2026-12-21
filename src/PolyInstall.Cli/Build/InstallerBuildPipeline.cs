@@ -26,12 +26,12 @@ public static class InstallerBuildPipeline
         CancellationToken ct) => RunAsync(manifestPath, baseDirectory, stubsRoot, ct, new SigningToolRunner());
 
     internal static async Task<BuildOutputManifest> RunAsync(
-        string manifestPath, string baseDirectory, string? stubsRoot, CancellationToken ct, ISigningProcessRunner signingRunner)
+        string manifestPath, string baseDirectory, string? stubsRoot, CancellationToken ct, ISigningProcessRunner signingRunner, Func<string, string, string, string>? createDmg = null)
     {
         var buildTempPaths = new List<string>();
         try
         {
-            return await RunCoreAsync(manifestPath, baseDirectory, stubsRoot, buildTempPaths, ct, signingRunner);
+            return await RunCoreAsync(manifestPath, baseDirectory, stubsRoot, buildTempPaths, ct, signingRunner, createDmg ?? DmgPackager.Create);
         }
         finally
         {
@@ -46,7 +46,7 @@ public static class InstallerBuildPipeline
         string? stubsRoot,
         List<string> buildTempPaths,
         CancellationToken ct,
-        ISigningProcessRunner signingRunner)
+        ISigningProcessRunner signingRunner, Func<string, string, string, string> createDmg)
     {
         baseDirectory = Path.GetFullPath(baseDirectory);
         manifestPath = Path.GetFullPath(manifestPath);
@@ -259,9 +259,9 @@ public static class InstallerBuildPipeline
                 if (target.StartsWith("osx-", StringComparison.OrdinalIgnoreCase)
                     && string.Equals(manifest.Build.Macos?.Package, "dmg", StringComparison.OrdinalIgnoreCase))
                 {
-                    var dmgOut = Path.Combine(outDir, $"{sanitizedProductName}-{target}.dmg");
+                    var dmgOut = Path.Combine(outDir, ResolveOutputName(manifest, target, ".dmg"));
                     BuildLog.Info($"Packaging DMG: {dmgOut}");
-                    var dmgPath = DmgPackager.Create(outPath, dmgOut, manifest.Metadata.Name);
+                    var dmgPath = createDmg(outPath, dmgOut, manifest.Metadata.Name);
                     if (manifest.Build.Signing?.Macos is { } macOsDmgSigning)
                     {
                         BuildLog.Info("Signing macOS DMG…");
