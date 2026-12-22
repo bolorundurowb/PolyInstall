@@ -43,6 +43,29 @@ public sealed class InstallerBuildPipelineTests : IDisposable
         VerifyBundle(artifacts[1], "linux-x64", "linux-x64", "", includesUninstaller: false);
     }
 
+    [Fact]
+    public async Task RunAsync_ShouldReportDistinctDmgNames_WhenBuildingTwoVersions()
+    {
+        var manifestPath = WriteManifest();
+        var yaml = File.ReadAllText(manifestPath).ReplaceLineEndings("\n")
+            .Replace("targets: [windows-x64, linux-x64]", "targets: [osx-arm64]", StringComparison.Ordinal)
+            .Replace("  windows:\n    register_arp: true", "  macos:\n    package: dmg", StringComparison.Ordinal);
+        WriteStub("osx-arm64", "PolyInstall.Runtime.Silent");
+        foreach (var version in new[] { "1.2.3", "1.2.4" })
+        {
+            File.WriteAllText(manifestPath, yaml.Replace("1.2.3", version, StringComparison.Ordinal));
+            var report = await InstallerBuildPipeline.RunAsync(manifestPath, root.FullName, null,
+                CancellationToken.None, new MacOsSigningRunner(false, false), (installer, dmg, _) =>
+                {
+                    File.Copy(installer, dmg);
+                    return dmg;
+                });
+            var artifact = report.Artifacts.Single(a => a.Type == "dmg");
+            Path.GetFileName(artifact.Path).Must().Be($"Sample-{version}-osx-arm64.dmg");
+        }
+        Directory.GetFiles(Path.Combine(root.FullName, "dist"), "*.dmg").Length.Must().Be(2);
+    }
+
     [Theory]
     [InlineData("missing-payload", "No files matched")]
     [InlineData("missing-stub", "Stub binary not found")]
