@@ -30,6 +30,10 @@ and macOS.
 For detailed guides, manifest reference, examples, CLI options, and troubleshooting, see the
 **[PolyInstall documentation](https://bolorundurowb.github.io/PolyInstall/)**.
 
+AI coding tools can use the [PolyInstall skill](skills/polyinstall/SKILL.md) for manifest authoring,
+installer builds, and release automation. Copy the `skills/polyinstall/` folder into your tool’s
+skills directory, or point the tool to its `SKILL.md`.
+
 ## Key features
 
 - **YAML manifests** — metadata, files, build targets, UI, services, and tasks in one file
