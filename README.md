@@ -17,93 +17,157 @@
   </a>
 </p>
 
-**PolyInstall** is a manifest-driven installer generator. Package your applications into cross-platform,
-self-extracting binaries from a single YAML file, with a modern Avalonia-based installation UI for Windows, Linux,
-and macOS.
+**Turn your application files into installers for Windows, Linux and macOS with a single YAML manifest.**
 
-> This project was developed with the help of **generative AI** tools.
-> Treat the code, manifests, and documentation accordingly: verify behaviour, review changes before you rely on them in
-> production, and apply your own judgement and testing.
+PolyInstall is an open-source installer generator for developers who want a convenient way to distribute their
+software. Give it a folder containing your application, describe how it should be installed, and build
+self-contained installers with a graphical wizard or silent installation.
 
-## Documentation
+Package a Go binary, a Python application, a Node.js project, a desktop application, scripts, or any other files
+you want to distribute. PolyInstall's CLI and generated installers include their own runtime, so neither packagers
+nor end users need to install .NET.
 
-For detailed guides, manifest reference, examples, CLI options, and troubleshooting, see the
-**[PolyInstall documentation](https://bolorundurowb.github.io/PolyInstall/)**.
+<p align="center">
+  <a href="https://github.com/bolorundurowb/PolyInstall/releases">Download PolyInstall</a> ·
+  <a href="https://bolorundurowb.github.io/PolyInstall/">Read the documentation</a> ·
+  <a href="examples/polyinstall.sample.yaml">Explore the sample manifest</a>
+</p>
 
-AI coding tools can use the [PolyInstall skill](skills/polyinstall/SKILL.md) for manifest authoring,
-installer builds, and release automation. Copy the `skills/polyinstall/` folder into your tool’s
-skills directory, or point the tool to its `SKILL.md`.
+## Why PolyInstall?
 
-## Key features
+- **One manifest, three platforms.** Keep your packaging configuration in version control, share file rules across
+  operating systems, and customise platform-specific tasks.
+- **Bring your own application.** Package pre-built binaries, application folders, scripts and assets, regardless of
+  the language or framework used to create them.
+- **Make installation straightforward.** Offer a branded graphical wizard with a licence agreement, destination
+  selection, optional components and installation progress.
+- **Automate deployments.** Build dedicated, lightweight silent installers for CI and unattended installation.
+- **Integrate with the operating system.** Configure shortcuts, file associations, PATH entries, prerequisite checks,
+  environment variables and background services through the manifest.
+- **Manage the installation lifecycle.** Support updates, repairs and uninstall. PolyInstall tracks installed files
+  so uninstall can preserve unrelated files in the installation directory.
+- **Distribute compact installers.** Choose Brotli or GZip compression and optionally sign your releases.
 
-- **YAML manifests** — metadata, files, build targets, UI, services, and tasks in one file
-- **Prerequisite checks** — check for a command on PATH or a file, warn in the log and on the finish page, or opt into stopping before files are copied.
-- **Managed environment variables** — set user variables on Windows, Linux and macOS, and machine variables on Windows and Linux. Updates clean up settings they still own when a task is removed. Uninstall also performs this cleanup. On Linux and macOS, run the original installer with `--uninstall --install-dir <absolute-directory>`.
-- **Cross-platform installers** — Windows (.exe), Linux (AppImage), and macOS (DMG)
-- **Compact payloads** — Brotli and GZip compress the entire ZIP in one pass to reduce download size. Installation can require more temporary disk space for the unpacked ZIP.
-- **Service registration** — Windows services, Linux systemd units, and macOS launchd jobs
-- **Avalonia UI** — responsive installer wizard across desktop platforms
-- **Windows uninstall** — removes recorded payload files and preserves other files in the install directory
+## Build your first installer
 
-## How PolyInstall compares
+### 1. Download PolyInstall
 
-**PolyInstall is designed for projects that target more than one OS.** Use one YAML manifest for any combination of
-Windows, Linux and macOS. Share file rules and optional features, tailor shortcuts and services per OS, and build
-self-contained installers with a wizard or in silent mode.
+Download the ZIP for your operating system from [GitHub Releases](https://github.com/bolorundurowb/PolyInstall/releases).
+Extract it, keeping the CLI and its bundled `stubs/` directory together.
 
-- **InstallShield** suits Windows deployments that require MSI, MSIX, MSP patches or prerequisite chaining.
-  PolyInstall ships a Windows EXE and can check for prerequisites.
-- **NSIS** suits Windows installers that need very low overhead or custom logic through scripts and plug-ins.
-  PolyInstall's bundled runtime adds more download overhead, especially with the wizard, and customisation uses
-  predefined manifest tasks and wizard steps.
+### 2. Describe your application
 
-See the [full installer comparison](https://bolorundurowb.github.io/PolyInstall/#installer-comparison) for platform
-packaging and uninstall trade-offs.
+Place your ready-to-distribute application files in a folder called `payload/` and create a file called
+`polyinstall.yaml` alongside it.
 
-## Quick start
+```yaml
+# yaml-language-server: $schema=https://bolorundurowb.github.io/PolyInstall/schema/v1.json
+metadata:
+  name: MyApp
+  version: 1.0.0
+  publisher: My Company
 
-1. Download the `polyinstall` zip for your host OS from
-   **[GitHub Releases](https://github.com/bolorundurowb/PolyInstall/releases)** and extract it (`polyinstall` and
-   `stubs/` should sit in the same folder).
+build:
+  output_dir: dist
+  targets:
+    - windows-x64
+  compression: brotli
 
-2. Author a manifest — start from [`examples/polyinstall.sample.yaml`](examples/polyinstall.sample.yaml) and set
-   `metadata`, `files`, and `build.targets`.
+files:
+  - source_dir: payload
+    include:
+      - "**/*"
 
-3. Build your installer:
+ui:
+  mode: wizard
+  theme: system
+  wizard_steps:
+    - type: welcome
+      title: Welcome
+    - type: destination
+      title: Install location
+      default_path: "{LocalAppData}/MyApp"
+    - type: progress
+      title: Installing
+    - type: finish
+      title: Complete
+```
 
-   ```bash
-   ./polyinstall build /path/to/your.manifest.yaml --base /path/to/payload-root
-   ```
+Change the target to `linux-x64` or `osx-arm64` to package for Linux or Apple Silicon macOS.
+You can list multiple targets in the same manifest when you have the corresponding installer stubs and payload
+files suitable for each platform. Download additional stubs from the releases page as needed.
 
-   On Windows, run `polyinstall.exe` instead of `./polyinstall`.
+### 3. Validate and build
 
-4. Run the produced installer on a machine that matches the target you built.
+Run these commands from your project's directory, substituting the path to the downloaded CLI as needed.
 
-Built files land under `build.output_dir` from the manifest (relative to `--base`). For CI integration, signing,
-manifest schema, and building from source, see the [documentation](https://bolorundurowb.github.io/PolyInstall/).
-On macOS, the CLI signs and verifies the complete installer when `build.signing.macos` is configured. Use a
-single-architecture arm64 or x64 stub for each target.
+```bash
+polyinstall validate polyinstall.yaml --base .
+polyinstall build polyinstall.yaml --base .
+```
 
-### GitHub Actions
+If the CLI is in your current directory, use `./polyinstall` on Linux and macOS or `.\polyinstall.exe` on Windows.
 
-The `setup-polyinstall` action downloads a release, verifies its checksums, and puts `polyinstall` on `PATH`. The CLI
-zip only carries stubs for the runner's own platform; list any other targets in `stub-rids` so one runner can build
-installers for all of them:
+Your installer will be available in `dist/`. Run it on a machine that matches the target platform to try out the
+installation experience.
+
+For more configuration options, see the [complete sample manifest](examples/polyinstall.sample.yaml).
+
+## Choose how to distribute your application
+
+| Platform | Installer formats | System integration |
+| --- | --- | --- |
+| Windows | EXE | Shortcuts, registry, Windows services, Apps & Features |
+| Linux | Self-extracting executable, AppImage | Desktop entries, systemd services, file permissions |
+| macOS | Self-extracting executable, DMG | Shortcuts, launchd jobs, file permissions |
+
+AppImage packaging requires a Linux build host with `mksquashfs`. DMG packaging requires macOS with `hdiutil`.
+Windows and macOS installers also support optional code signing, with notarization available for macOS DMGs.
+
+Use a graphical wizard for interactive desktop installation, or set `ui.mode: silent` to produce a smaller installer
+without a graphical interface. Wizard installers also accept `--silent` for unattended deployment.
+
+On Windows, PolyInstall can register an uninstaller in Apps & Features. On Linux and macOS, use the original
+installer with `--uninstall --install-dir <absolute-directory>`.
+
+See the [installer comparison](https://bolorundurowb.github.io/PolyInstall/#installer-comparison) for packaging,
+customisation and uninstall trade-offs when evaluating PolyInstall alongside other installer generators.
+
+## Build installers in GitHub Actions
+
+Add PolyInstall to your release workflow using the included setup action. It downloads the CLI, verifies the
+release checksums and fetches any additional installer stubs you need.
 
 ```yaml
 - uses: bolorundurowb/PolyInstall/.github/actions/setup-polyinstall@master
   with:
-    version: latest          # or v2.3.0
-    stub-rids: win-x64 osx-arm64   # or "all"
+    version: latest
+    stub-rids: win-x64 osx-arm64
 - run: polyinstall build polyinstall.yaml --base .
 ```
 
-Outputs: `polyinstall-path`, `install-dir`, `stubs-dir`, `version`, and `rid`.
+Run this after your application build has produced the payload files. You can pin a specific PolyInstall version
+for consistent builds or use `stub-rids: all` to fetch all available stubs.
+
+## Documentation
+
+- [Documentation and manifest reference](https://bolorundurowb.github.io/PolyInstall/)
+- [Example manifest](examples/polyinstall.sample.yaml) with optional features, services and signing examples
+- [JSON Schema](schema/v1.json) for editor autocompletion and validation
+- [PolyInstall skill](skills/polyinstall/SKILL.md) for AI coding tools that can assist with manifest authoring,
+  installer builds and release automation
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for development setup and pull request guidance.
+Contributions, feedback and feature requests are welcome. If you encounter a problem or have an idea for
+PolyInstall, [open an issue](https://github.com/bolorundurowb/PolyInstall/issues).
 
-## License
+See [CONTRIBUTING.md](CONTRIBUTING.md) to get started with development and
+[ARCHITECTURE.md](ARCHITECTURE.md) for an overview of the project internals.
 
-See [LICENSE](LICENSE). Third-party notices are in [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt).
+PolyInstall has been developed with the assistance of generative AI tools. Review and test generated installers
+in your target environments before distributing them.
+
+## Licence
+
+See [LICENSE](LICENSE). Third-party notices are available in [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt).
