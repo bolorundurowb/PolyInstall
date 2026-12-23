@@ -732,18 +732,16 @@
   <div class="page-shell">
     <section class="hero" id="top">
       <div>
-        <span class="eyebrow">Documentation for PolyInstall 3.1.0</span>
-        <h1>Build native-feeling installers from one YAML manifest.</h1>
+        <span class="eyebrow">Open-source installer generator</span>
+        <h1>Package your app for Windows, Linux and macOS.</h1>
         <p class="hero-copy">
-          PolyInstall is a cross-platform installer builder for teams that want predictable packaging without maintaining
-          separate Windows, Linux, and macOS installer projects. Describe your application once, bundle the payload with
-          Brotli compression, and produce self-contained installer binaries with either a configurable Avalonia wizard or a
-          lean, UI-less silent installer for unattended deployment. Any payload that fits in a folder can be packaged —
-          Node, Python, Go, Rust, Java, Electron, static sites, scripts, or game assets — and end users need nothing
-          pre-installed to run the result.
+          Turn your application files into self-contained installers with a single YAML manifest.
+          Package binaries, desktop apps, scripts and assets in any language. Give your users a branded installation
+          wizard, or choose a compact silent installer for automated deployments.
         </p>
         <div class="hero-actions">
-          <a class="button primary" href="#installation">Start installing</a>
+          <a class="button primary" href="https://github.com/bolorundurowb/PolyInstall/releases">Download PolyInstall</a>
+          <a class="button secondary" href="#quick-start">Build your first installer</a>
           <a class="button secondary" href="https://github.com/bolorundurowb/PolyInstall" rel="noreferrer">View on GitHub</a>
         </div>
       </div>
@@ -752,40 +750,46 @@
         <div class="hero-card-top">
           <img src="assets/polyinstall-logo.svg" alt="">
           <div>
-            <strong>One manifest. Many installers.</strong>
-            <span>Windows, Linux, and macOS targets from the same source of truth.</span>
+            <strong>One YAML manifest</strong>
+            <span>Define your application, files and target platforms.</span>
           </div>
         </div>
         <div class="hero-terminal">
-          <div class="terminal-label">Essential commands</div>
-          <pre><code class="language-bash"># Validate the manifest (schema + semantic)
-polyinstall validate manifest.yaml --base .
-
-# Build installers from the same manifest
-polyinstall build manifest.yaml --base .
-
-# Run a built installer without the wizard
-./dist/MyApp-linux-x64 --silent --install-dir "$HOME/.local/share/MyApp"</code></pre>
+          <div class="terminal-label">manifest.yaml</div>
+          <pre><code class="language-yaml">metadata:
+  name: MyApp
+  version: 1.0.0
+build:
+  output_dir: dist
+  targets:
+    - windows-x64
+    - linux-x64
+    - osx-arm64
+files:
+  - source_dir: payload
+    include: ["**/*"]</code></pre>
+          <div class="terminal-label" style="margin-top: 1rem;">Build with the matching stubs</div>
+          <pre><code class="language-bash">polyinstall build manifest.yaml --base .</code></pre>
         </div>
       </aside>
     </section>
 
     <section class="stats-grid" aria-label="Project highlights">
       <div class="stat">
-        <strong>3.1.0</strong>
-        <span>Source version covered by this guide.</span>
+        <strong>3 platforms</strong>
+        <span>Share your packaging configuration across Windows, Linux and macOS.</span>
       </div>
       <div class="stat">
         <strong>Any payload</strong>
-        <span>If it fits in a folder, it ships. Installers are self-contained; target machines need no runtime or SDK.</span>
+        <span>Package ready-to-distribute files from any language or toolchain.</span>
       </div>
       <div class="stat">
-        <strong>Release zips</strong>
-        <span>Host-specific CLI archives with separate stub archives for cross-target builds.</span>
+        <strong>Self-contained</strong>
+        <span>Build and run installers without installing the .NET SDK or runtime.</span>
       </div>
       <div class="stat">
-        <strong>Schema v1</strong>
-        <span>Published JSON Schema keeps YAML manifests editor-friendly and validated.</span>
+        <strong>Wizard or silent</strong>
+        <span>Support interactive installation and unattended deployment.</span>
       </div>
     </section>
 
@@ -811,116 +815,67 @@ polyinstall build manifest.yaml --base .
       <main>
         <section class="section" id="overview">
           <span class="eyebrow">1. Project overview</span>
-          <h2>What PolyInstall does</h2>
+          <h2>Why choose PolyInstall?</h2>
           <p class="section-intro">
-            PolyInstall turns a YAML manifest into one or more self-contained installer binaries. It is designed for
-            product teams, open-source maintainers, and internal platform engineers who need a repeatable packaging
-            flow without adopting a different installer authoring system for every operating system.
+            Whether you maintain an open-source project, distribute desktop software or deploy internal tools,
+            PolyInstall helps you give users a consistent installation experience. Keep your packaging configuration
+            alongside your application's source code and build installers as part of your release workflow.
           </p>
-
-          <div class="callout">
-            <strong>Current project state</strong>
-            This documentation covers source version <code>3.1.0</code> and uses Avalonia 12 for the installer wizard. The release pipeline
-            publishes self-contained CLI zips for <code>win-x64</code>, <code>linux-x64</code>, and
-            <code>osx-arm64</code>. Each CLI zip carries the wizard stub, the silent stub, and (on Windows) the uninstall
-            stub for its own RID; separate <code>stubs-&lt;rid&gt;</code> archives are available when you need to build
-            installers for another target. Every release is smoke-tested end to end on Windows, Linux, and macOS before
-            it is published.
-          </div>
-
-          <h3 style="margin-top: 1.6rem;">How to use PolyInstall</h3>
-          <ol>
-            <li>Write a YAML manifest that describes product metadata, targets, wizard steps, and payload files.</li>
-            <li>Point your editor at the published schema so typos and shape errors show up while you edit.</li>
-            <li>Run <code>polyinstall validate</code> to collect schema and semantic issues in one pass.</li>
-            <li>Run <code>polyinstall build</code> to produce installer binaries (and optional AppImage/DMG packaging).</li>
-            <li>Ship the generated installer. In wizard mode the user walks through the Avalonia wizard; in silent mode (or
-              with <code>--silent</code>) the installer runs unattended from a terminal, script, or deployment tool. Either way
-              it copies files, runs tasks, registers services and associations, and records state for update, repair, and
-              uninstall.</li>
-          </ol>
-          <p>
-            Think of the manifest as the single source of truth. The CLI packages it with your payload; the runtime
-            installer reads the embedded manifest at install time. You do not maintain separate NSIS, Inno Setup, or
-            platform-specific project files for each OS.
-          </p>
-
-          <div class="callout">
-            <strong>Changes in PolyInstall 3.1.0</strong>
-            <p>Installer stubs are smaller. The silent stub and the Windows uninstall helper are built with Native AOT on release builds, and the CLI is trimmed. Brotli and GZip payloads store ZIP entries before compression. Existing manifests, bundles, and install state are unchanged. See the <a href="#release-notes">release notes</a> for details.</p>
-          </div>
 
           <div class="grid three">
             <div class="card">
-              <h3>Single source of truth</h3>
-              <p>
-                Define metadata, files, build targets, UI steps, platform settings, and lifecycle tasks in one manifest.
-              </p>
+              <h3>Package your own application</h3>
+              <p>Distribute Go or Rust binaries, Python or Node.js applications, Electron apps, scripts and assets.
+                Include the files your users need in a ready-to-distribute payload folder.</p>
             </div>
             <div class="card">
-              <h3>Self-contained output</h3>
-              <p>
-                The CLI appends the compressed payload and embedded JSON manifest to a pre-published runtime stub.
-              </p>
+              <h3>Make setup straightforward</h3>
+              <p>Offer a graphical wizard with your branding, a licence agreement, destination selection,
+                optional components and installation progress.</p>
             </div>
             <div class="card">
-              <h3>Wizard or silent</h3>
-              <p>
-                Ship an Avalonia wizard with welcome, licence, destination, features, progress, and finish steps, or a
-                UI-less installer for scripted and fleet deployment.
-              </p>
+              <h3>Automate releases</h3>
+              <p>Validate your manifest, build for multiple target platforms with the matching stubs, and integrate
+                builds into your <a href="#github-actions">GitHub Actions workflow</a>.</p>
+            </div>
+            <div class="card">
+              <h3>Integrate with the operating system</h3>
+              <p>Set up shortcuts, file associations, environment variables, PATH entries, prerequisite checks and
+                background services. Scope platform-specific tasks to the systems that support them.</p>
+            </div>
+            <div class="card">
+              <h3>Manage updates and uninstall</h3>
+              <p>Support updates and repairs, and track installed files so uninstall can preserve unrelated
+                files in the installation directory. Explore the <a href="#lifecycle">install lifecycle</a>.</p>
+            </div>
+            <div class="card">
+              <h3>Keep downloads compact</h3>
+              <p>Compress the payload with Brotli or GZip and choose the smaller
+                <a href="#silent-installs">silent installer</a> for unattended deployments.</p>
             </div>
           </div>
+
+          <h3 style="margin-top: 1.6rem;">From application folder to installer</h3>
+          <ol>
+            <li><a href="#installation">Download PolyInstall</a> for your build machine and get stubs for any additional targets.</li>
+            <li>Put your ready-to-distribute application files in a folder.</li>
+            <li><a href="#quick-start">Create a YAML manifest</a> describing your application, files, targets and installation steps.</li>
+            <li>Run <code>polyinstall validate</code> and <code>polyinstall build</code>, then test the resulting installers on their target systems.</li>
+            <li>Publish your installers with your application release.</li>
+          </ol>
 
           <div class="callout">
-            <strong>Value proposition</strong>
-            PolyInstall removes the overhead of maintaining separate installer definitions by giving you a clear YAML
-            contract, deterministic build commands, schema validation, bundled payload compression, and install-state
-            tracking for reliable uninstall behaviour.
+            <strong>Choose your distribution format</strong>
+            Build Windows EXE installers, self-extracting Linux and macOS executables, or optionally package AppImages
+            on Linux and DMGs on macOS. See <a href="#prerequisites">prerequisites</a> for packaging tools
+            and <a href="#advanced">advanced usage</a> for signing and customisation.
           </div>
 
-          <table>
-            <thead>
-              <tr>
-                <th>Project</th>
-                <th>Role</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td><code>PolyInstall.Core</code></td>
-                <td>Shared manifest models, bundle format, install/update/uninstall coordinators, task engine, and the platform abstraction layer. Dependency-free so every installer stays small.</td>
-              </tr>
-              <tr>
-                <td><code>PolyInstall.Core.Build</code></td>
-                <td>Build-time only: YAML parsing, file globbing, and semantic manifest validation. Never shipped inside an installer.</td>
-              </tr>
-              <tr>
-                <td><code>PolyInstall.Cli</code></td>
-                <td>The <code>polyinstall</code> command: validates manifests, gathers files, compresses payloads, signs, packages AppImage/DMG, and emits installers.</td>
-              </tr>
-              <tr>
-                <td><code>PolyInstall.Runtime</code></td>
-                <td>The wizard installer stub. Reads its appended bundle and shows the Avalonia wizard, or runs unattended when passed <code>--silent</code>.</td>
-              </tr>
-              <tr>
-                <td><code>PolyInstall.Runtime.Silent</code></td>
-                <td>The UI-less installer stub selected by <code>ui.mode: silent</code>. Contains no Avalonia or Skia code, and release builds publish it with Native AOT, so it is considerably smaller than the wizard stub.</td>
-              </tr>
-              <tr>
-                <td><code>PolyInstall.UI</code></td>
-                <td>Avalonia wizard UI used by the runtime.</td>
-              </tr>
-              <tr>
-                <td><code>PolyInstall.Uninstall</code></td>
-                <td>Dedicated Windows uninstall host used for Add/Remove Programs and command-line uninstall.</td>
-              </tr>
-              <tr>
-                <td><code>PolyInstall.SchemaGen</code></td>
-                <td>Generates <code>schema/v1.json</code> from the C# manifest model.</td>
-              </tr>
-            </tbody>
-          </table>
+          <p>
+            This guide covers PolyInstall <code>3.1.0</code>. See the <a href="#release-notes">release notes</a> for
+            changes and the <a href="https://github.com/bolorundurowb/PolyInstall/blob/master/ARCHITECTURE.md">architecture
+            guide</a> for details of how PolyInstall works.
+          </p>
 
           <h3 id="installer-comparison">How PolyInstall compares with InstallShield and NSIS</h3>
           <p>
@@ -1007,7 +962,7 @@ polyinstall build manifest.yaml --base .
             <article class="step">
               <h3>Download a release archive</h3>
               <p>
-                Open the <a href="https://github.com/bolorundurowb/PolyInstall/releases/tag/v2.3.0" rel="noreferrer">PolyInstall v2.3.0 release</a>
+                Open the <a href="https://github.com/bolorundurowb/PolyInstall/releases" rel="noreferrer">PolyInstall releases page</a>
                 and download the archive that matches your build machine, such as
                 <code>polyinstall-win-x64-&lt;tag&gt;.zip</code>, <code>polyinstall-linux-x64-&lt;tag&gt;.zip</code>, or
                 <code>polyinstall-osx-arm64-&lt;tag&gt;.zip</code>. Each CLI archive includes the runtime stub for that
@@ -3588,9 +3543,11 @@ dotnet run --project src/PolyInstall.Cli/PolyInstall.Cli.csproj -- build example
 
     <footer class="footer">
       <p>
-        PolyInstall documentation page styled from the embedded logo palette:
-        ink <code>#0e1116</code>, plum <code>#6C0450</code>, paper <code>#f5f3ee</code>, and rule <code>#d8d4c8</code>.
-        Last reviewed against source version <code>3.1.0</code> on 14 Dec 2026.
+        PolyInstall has been developed with the assistance of generative AI tools.
+        Review and test generated installers in your target environments before distributing them.
+        <a href="https://github.com/bolorundurowb/PolyInstall">Source code</a> ·
+        <a href="https://github.com/bolorundurowb/PolyInstall/issues">Report an issue</a> ·
+        <a href="https://github.com/bolorundurowb/PolyInstall/blob/master/LICENSE">Licence</a>.
       </p>
     </footer>
   </div>
