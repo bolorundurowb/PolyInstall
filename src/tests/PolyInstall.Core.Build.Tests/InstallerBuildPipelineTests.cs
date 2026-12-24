@@ -67,6 +67,39 @@ public sealed class InstallerBuildPipelineTests : IDisposable
     }
 
     [Theory]
+    [InlineData("only")]
+    [InlineData("alongside")]
+    public async Task RunAsync_ShouldPackagePortablePublishDirectory_WhenRequested(string mode)
+    {
+        var manifestPath = WriteManifest();
+        var yaml = File.ReadAllText(manifestPath).ReplaceLineEndings("\n")
+            .Replace("targets: [windows-x64, linux-x64]", "targets: [windows-x64]", StringComparison.Ordinal)
+            .Replace("  windows:", $"  portable_zip:\n    source_dir: publish\n    mode: {mode}\n  windows:", StringComparison.Ordinal);
+        var publish = Directory.CreateDirectory(Path.Combine(root.FullName, "publish"));
+        var runtime = Directory.CreateDirectory(Path.Combine(publish.FullName, "runtime"));
+        File.WriteAllText(Path.Combine(publish.FullName, "Sample.exe"), "executable");
+        File.WriteAllText(Path.Combine(runtime.FullName, "library.dll"), "runtime");
+        if (mode == "alongside")
+        {
+            WriteStub("win-x64", "PolyInstall.Runtime.Silent.exe");
+            File.WriteAllText(Path.Combine(root.FullName, "stubs", "win-x64", "PolyInstall.Uninstall.exe"), "uninstaller");
+        }
+        else
+            yaml = yaml[..yaml.IndexOf("files:", StringComparison.Ordinal)];
+
+        File.WriteAllText(manifestPath, yaml);
+        var report = await InstallerBuildPipeline.RunAsync(manifestPath, root.FullName, null, CancellationToken.None);
+        report.Artifacts.Count.Must().Be(mode == "only" ? 1 : 2);
+        var artifact = report.Artifacts.Single(a => a.Type == "portable-zip");
+        Path.GetFileName(artifact.Path).Must().Be("Sample-1.2.3-windows-x64-portable.zip");
+        artifact.Size.Must().Be(new FileInfo(artifact.Path).Length);
+        var extracted = Path.Combine(root.FullName, "extracted");
+        ZipFile.ExtractToDirectory(artifact.Path, extracted);
+        File.ReadAllText(Path.Combine(extracted, "Sample.exe")).Must().Be("executable");
+        File.ReadAllText(Path.Combine(extracted, "runtime", "library.dll")).Must().Be("runtime");
+    }
+
+    [Theory]
     [InlineData("missing-payload", "No files matched")]
     [InlineData("missing-stub", "Stub binary not found")]
     [InlineData("sidecar", "multi-file publish")]

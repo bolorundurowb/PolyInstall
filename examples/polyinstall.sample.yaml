@@ -7,6 +7,9 @@ build:
   output_dir: dist
   # Optional: customise the output filename with placeholders {name}, {version}, {target}.
   # Defaults to "{name}-{target}" if not set.
+  # portable_zip:
+  #   source_dir: publish/{target}
+  #   mode: alongside  # or only
   # output_name: "{name}-v{version}-{target}"
   # Brotli and GZip compress the whole ZIP. Allow temporary disk space for the ZIP and the extracted files.
   compression: brotli
