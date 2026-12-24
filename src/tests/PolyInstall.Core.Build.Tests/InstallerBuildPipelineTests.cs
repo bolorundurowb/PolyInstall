@@ -66,6 +66,36 @@ public sealed class InstallerBuildPipelineTests : IDisposable
         Directory.GetFiles(Path.Combine(root.FullName, "dist"), "*.dmg").Length.Must().Be(2);
     }
 
+    [Fact]
+    public async Task RunAsync_ShouldPackagePrebuiltApp_WhenDirectDmgRequested()
+    {
+        var manifestPath = Path.Combine(root.FullName, "polyinstall.yaml");
+        File.WriteAllText(manifestPath, """
+            metadata:
+              name: Launch
+              version: 1.2.3
+              publisher: Example
+            build:
+              targets: [osx-arm64]
+              output_name: "{name}-{version}-{target}"
+              macos:
+                package: dmg
+                app_bundle: Launch.app
+            """);
+        var app = Directory.CreateDirectory(Path.Combine(root.FullName, "Launch.app"));
+        var report = await InstallerBuildPipeline.RunAsync(manifestPath, root.FullName, null,
+            CancellationToken.None, new MacOsSigningRunner(false, false), (source, output, volume) =>
+            {
+                source.Must().Be(app.FullName);
+                volume.Must().Be("Launch");
+                File.WriteAllText(output, "image");
+                return output;
+            });
+        var artifact = report.Artifacts.Single();
+        artifact.Type.Must().Be("dmg");
+        Path.GetFileName(artifact.Path).Must().Be("Launch-1.2.3-osx-arm64.dmg");
+    }
+
     [Theory]
     [InlineData("missing-payload", "No files matched")]
     [InlineData("missing-stub", "Stub binary not found")]

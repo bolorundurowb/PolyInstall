@@ -171,3 +171,7 @@ in your target environments before distributing them.
 ## Licence
 
 See [LICENSE](LICENSE). Third-party notices are available in [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt).
+
+### Direct macOS disk images
+
+On a macOS build host, set `build.macos.package: dmg` and `build.macos.app_bundle: Release/MyApp.app` with one macOS target to package a pre-built app directly. The image preserves the app bundle and includes an Applications shortcut. Installer payload files and stubs are optional in this mode. Existing DMG signing and notarisation settings apply.
