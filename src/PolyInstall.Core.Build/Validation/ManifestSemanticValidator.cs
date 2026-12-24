@@ -256,6 +256,22 @@ public static class ManifestSemanticValidator
                 "Set build.compression to 'brotli' or 'gzip'.");
         }
 
+        if (manifest.Build.PortableZip is { } portable)
+        {
+            if (portable.Mode is not ("alongside" or "only"))
+                Add(errors, "PI115", "build.portable_zip.mode must be 'alongside' or 'only'.",
+                    "build.portable_zip.mode", "Choose alongside or only.");
+            if (string.IsNullOrWhiteSpace(portable.SourceDir) || Path.IsPathRooted(portable.SourceDir) ||
+                portable.SourceDir.Contains(':') || portable.SourceDir.Contains('\\') ||
+                portable.SourceDir.Split('/').Contains(".."))
+                Add(errors, "PI116", "build.portable_zip.source_dir must be a relative directory within the build base.",
+                    "build.portable_zip.source_dir", "Specify a publish directory relative to the build base.");
+            if (manifest.Build.Targets.Count > 1 &&
+                !portable.SourceDir.Contains("{target}", StringComparison.Ordinal))
+                Add(errors, "PI117", "Multiple portable ZIP targets require {target} in source_dir.",
+                    "build.portable_zip.source_dir", "Use a separate publish directory per target.");
+        }
+
         ValidateSigning(manifest, errors);
     }
 
@@ -365,7 +381,7 @@ public static class ManifestSemanticValidator
 
     private static void ValidateFiles(InstallManifest manifest, List<ManifestDiagnostic> errors)
     {
-        if (manifest.Files.Count == 0)
+        if (manifest.Files.Count == 0 && manifest.Build.PortableZip?.Mode != "only")
         {
             Add(errors, "PI106", "files must contain at least one entry.", "files",
                 "Add at least one files entry with a relative source_dir.");

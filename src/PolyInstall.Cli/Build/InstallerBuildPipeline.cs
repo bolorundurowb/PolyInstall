@@ -77,6 +77,26 @@ public static class InstallerBuildPipeline
             throw new InvalidOperationException(DiagnosticFormatter.Format(errors, manifestPath, yaml));
         BuildLog.Info("Manifest schema and semantic validation passed.");
 
+        var portableArtifacts = new List<BuildArtifact>();
+        if (manifest.Build.PortableZip is { } portable)
+        {
+            foreach (var target in manifest.Build.Targets)
+            {
+                ct.ThrowIfCancellationRequested();
+                var source = Path.GetFullPath(Path.Combine(baseDirectory,
+                    portable.SourceDir.Replace("{target}", target, StringComparison.Ordinal)));
+                var outputDirectory = Path.GetFullPath(Path.Combine(baseDirectory, manifest.Build.OutputDir));
+                var name = SanitizeProductName($"{manifest.Metadata.Name}-{manifest.Metadata.Version}-{target}-portable");
+                var destination = Path.Combine(outputDirectory, name + ".zip");
+                await PortableZipPackager.CreateAsync(source, destination, target, ct);
+                portableArtifacts.Add(new BuildArtifact(target, RidMapping.ToDotNetRid(target),
+                    "portable-zip", destination, new FileInfo(destination).Length));
+            }
+
+            if (portable.Mode == "only")
+                return new BuildOutputManifest(manifest.Metadata.Name, manifest.Metadata.Version, portableArtifacts);
+        }
+
         BuildLog.Info("Collecting files from manifest entries…");
         var baseFiles = new List<(string EntryName, string FullPath)>();
         var featureIndex = manifest.Features is { Count: > 0 } ? new PayloadFeatureIndex() : null;
@@ -145,7 +165,7 @@ public static class InstallerBuildPipeline
         BuildLog.Info($"Stubs root: {stubRoot}");
         BuildLog.Info($"Build targets: {string.Join(", ", manifest.Build.Targets)}");
 
-        var artifacts = new List<BuildArtifact>();
+        var artifacts = portableArtifacts;
 
         foreach (var target in manifest.Build.Targets)
         {
@@ -291,7 +311,9 @@ public static class InstallerBuildPipeline
     internal static string SerializeRuntimeManifest(InstallManifest manifest)
     {
         var signing = manifest.Build.Signing;
+        var portable = manifest.Build.PortableZip;
         manifest.Build.Signing = null;
+        manifest.Build.PortableZip = null;
         try
         {
             return JsonSerializer.Serialize(manifest, InstallJsonContext.Default.InstallManifest);
@@ -299,6 +321,7 @@ public static class InstallerBuildPipeline
         finally
         {
             manifest.Build.Signing = signing;
+            manifest.Build.PortableZip = portable;
         }
     }
 

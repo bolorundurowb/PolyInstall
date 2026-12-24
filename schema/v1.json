@@ -126,6 +126,16 @@
             "string"
           ]
         },
+        "portable_zip": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/definitions/PortableZipOptions"
+            }
+          ]
+        },
         "signing": {
           "oneOf": [
             {
@@ -165,6 +175,18 @@
               "$ref": "#/definitions/MacOsBuildOptions"
             }
           ]
+        }
+      }
+    },
+    "PortableZipOptions": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "source_dir": {
+          "type": "string"
+        },
+        "mode": {
+          "type": "string"
         }
       }
     },

@@ -7,6 +7,7 @@ namespace PolyInstall.Core.Build.Manifest;
 [YamlSerializable(typeof(ManifestYaml.YamlManifestDto))]
 [YamlSerializable(typeof(ManifestMetadata))]
 [YamlSerializable(typeof(BuildConfiguration))]
+[YamlSerializable(typeof(PortableZipOptions))]
 [YamlSerializable(typeof(WindowsBuildOptions))]
 [YamlSerializable(typeof(LinuxBuildOptions))]
 [YamlSerializable(typeof(MacOsBuildOptions))]
