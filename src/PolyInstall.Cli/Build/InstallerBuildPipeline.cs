@@ -77,6 +77,21 @@ public static class InstallerBuildPipeline
             throw new InvalidOperationException(DiagnosticFormatter.Format(errors, manifestPath, yaml));
         BuildLog.Info("Manifest schema and semantic validation passed.");
 
+        if (manifest.Build.Macos?.AppBundle is { } appBundle)
+        {
+            var target = manifest.Build.Targets.Single();
+            var source = Path.GetFullPath(Path.Combine(baseDirectory, appBundle));
+            if (!Directory.Exists(source))
+                throw new DirectoryNotFoundException($"App bundle directory not found: {source}");
+            var outputDirectory = Path.GetFullPath(Path.Combine(baseDirectory, manifest.Build.OutputDir));
+            Directory.CreateDirectory(outputDirectory);
+            var dmgPath = createDmg(source, Path.Combine(outputDirectory, ResolveOutputName(manifest, target, ".dmg")), manifest.Metadata.Name);
+            if (manifest.Build.Signing?.Macos is { } signing)
+                await InstallerSigner.SignMacOsDmgAsync(dmgPath, signing, ct, signingRunner);
+            return new BuildOutputManifest(manifest.Metadata.Name, manifest.Metadata.Version,
+                [new BuildArtifact(target, RidMapping.ToDotNetRid(target), "dmg", dmgPath, new FileInfo(dmgPath).Length)]);
+        }
+
         BuildLog.Info("Collecting files from manifest entries…");
         var baseFiles = new List<(string EntryName, string FullPath)>();
         var featureIndex = manifest.Features is { Count: > 0 } ? new PayloadFeatureIndex() : null;
@@ -265,7 +280,7 @@ public static class InstallerBuildPipeline
                     if (manifest.Build.Signing?.Macos is { } macOsDmgSigning)
                     {
                         BuildLog.Info("Signing macOS DMG…");
-                        await InstallerSigner.SignMacOsDmgAsync(dmgPath, macOsDmgSigning, ct);
+                        await InstallerSigner.SignMacOsDmgAsync(dmgPath, macOsDmgSigning, ct, signingRunner);
                         BuildLog.Info("Signed macOS DMG.");
                     }
                     var dmgSize = new FileInfo(dmgPath).Length;

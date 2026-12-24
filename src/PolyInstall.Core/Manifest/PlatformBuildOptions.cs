@@ -17,6 +17,9 @@ public sealed class LinuxBuildOptions
 
 public sealed class MacOsBuildOptions
 {
+    /// <summary>Pre-built .app directory relative to the build base; packages the app directly into a DMG.</summary>
+    public string? AppBundle { get; set; }
+
     /// <summary><c>none</c> (raw Mach-O+bundle) or <c>dmg</c>.</summary>
     public string Package { get; set; } = "none";
 }

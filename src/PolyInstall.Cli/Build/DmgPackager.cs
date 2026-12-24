@@ -7,84 +7,41 @@ public static class DmgPackager
     public static string Create(string bundleMachOPath, string outputDmgPath, string volumeLabel)
     {
         if (!OperatingSystem.IsMacOS())
-        {
-            throw new InvalidOperationException(
-                "DMG packaging requires macOS with hdiutil. Build on a Mac host or macOS CI agent.");
-        }
+            throw new InvalidOperationException("DMG packaging requires macOS with hdiutil. Build on a Mac host or macOS CI agent.");
 
-        var stage = Path.Combine(Path.GetTempPath(), "polyinstall-dmg-" + Guid.NewGuid().ToString("n"));
+        var stage = Directory.CreateTempSubdirectory("polyinstall-dmg-");
         try
         {
-            BuildLog.Info($"DMG: staging bundle at {stage}");
-            Directory.CreateDirectory(stage);
             var name = Path.GetFileName(bundleMachOPath);
-            File.Copy(bundleMachOPath, Path.Combine(stage, name), overwrite: true);
-
-            RunLnSymlink(Path.Combine(stage, "Applications"));
-
-            var psi = new ProcessStartInfo
-            {
-                FileName = "hdiutil",
-                UseShellExecute = false,
-                RedirectStandardError = true,
-                RedirectStandardOutput = true,
-            };
-            psi.ArgumentList.Add("create");
-            psi.ArgumentList.Add("-volname");
-            psi.ArgumentList.Add(volumeLabel);
-            psi.ArgumentList.Add("-srcfolder");
-            psi.ArgumentList.Add(stage);
-            psi.ArgumentList.Add("-format");
-            psi.ArgumentList.Add("UDZO");
-            psi.ArgumentList.Add("-ov");
-            psi.ArgumentList.Add(outputDmgPath);
-
-            BuildLog.Info($"DMG: running hdiutil create → {outputDmgPath}");
-            using var p = Process.Start(psi) ?? throw new InvalidOperationException("Could not start hdiutil.");
-            p.WaitForExit();
-            if (p.ExitCode != 0)
-            {
-                var err = p.StandardError.ReadToEnd();
-                var o = p.StandardOutput.ReadToEnd();
-                throw new InvalidOperationException($"hdiutil failed ({p.ExitCode}): {err}\n{o}");
-            }
-
-            BuildLog.Info($"Built DMG {outputDmgPath} ({BuildLog.FormatBytes(new FileInfo(outputDmgPath).Length)})");
+            var destination = Path.Combine(stage.FullName, name);
+            Run("ditto", bundleMachOPath, destination);
+            Directory.CreateSymbolicLink(Path.Combine(stage.FullName, "Applications"), "/Applications");
+            Run("hdiutil", "create", "-volname", volumeLabel, "-srcfolder", stage.FullName,
+                "-format", "UDZO", "-ov", outputDmgPath);
+            Run("hdiutil", "verify", outputDmgPath);
             return outputDmgPath;
         }
         finally
         {
-            TryDeleteDir(stage);
+            stage.Delete(recursive: true);
         }
     }
 
-    private static void RunLnSymlink(string applicationsLinkPath)
+    private static void Run(string tool, params string[] arguments)
     {
-        var psi = new ProcessStartInfo
+        var info = new ProcessStartInfo(tool)
         {
-            FileName = "ln",
             UseShellExecute = false,
-            RedirectStandardError = true,
             RedirectStandardOutput = true,
+            RedirectStandardError = true,
         };
-        psi.ArgumentList.Add("-s");
-        psi.ArgumentList.Add("/Applications");
-        psi.ArgumentList.Add(applicationsLinkPath);
-
-        using var p = Process.Start(psi);
-        p?.WaitForExit();
-    }
-
-    private static void TryDeleteDir(string path)
-    {
-        try
-        {
-            if (Directory.Exists(path))
-                Directory.Delete(path, recursive: true);
-        }
-        catch
-        {
-            // best-effort
-        }
+        foreach (var argument in arguments)
+            info.ArgumentList.Add(argument);
+        using var process = Process.Start(info) ?? throw new InvalidOperationException($"Could not start {tool}.");
+        var output = process.StandardOutput.ReadToEndAsync();
+        var error = process.StandardError.ReadToEndAsync();
+        process.WaitForExit();
+        if (process.ExitCode != 0)
+            throw new InvalidOperationException($"{tool} failed ({process.ExitCode}): {error.GetAwaiter().GetResult()}\n{output.GetAwaiter().GetResult()}");
     }
 }
