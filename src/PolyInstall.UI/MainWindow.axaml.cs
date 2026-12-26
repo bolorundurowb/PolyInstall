@@ -19,6 +19,7 @@ public partial class MainWindow : Window
     private const string DefaultBrandLogoPngAvares = "avares://PolyInstall.UI/Assets/polyinstall-icon.png";
     private int _stepIndex;
     private TextBox? _destinationBox;
+    private TextBlock? _destinationError;
     private TextBlock? _progressText;
     private TextBlock? _progressLogText;
     private ProgressBar? _progressBar;
@@ -31,6 +32,7 @@ public partial class MainWindow : Window
     private bool _installInProgress;
     private bool _installTouchedDisk;
     private bool _installRan;
+    private bool _installFailed;
     private IReadOnlyList<string> _installWarnings = [];
     private string? _activeInstallDirectory;
     private InstallMode _activeInstallMode = InstallMode.Install;
@@ -358,6 +360,11 @@ public partial class MainWindow : Window
         Grid.SetColumn(browseButton, 1);
         destinationRow.Children.Add(_destinationBox);
         destinationRow.Children.Add(browseButton);
+        _destinationError = new TextBlock
+        {
+            TextWrapping = TextWrapping.Wrap,
+            IsVisible = false,
+        };
 
         return new StackPanel
         {
@@ -372,6 +379,7 @@ public partial class MainWindow : Window
                     TextWrapping = TextWrapping.Wrap,
                 },
                 destinationRow,
+                _destinationError,
             },
         };
     }
@@ -501,12 +509,31 @@ public partial class MainWindow : Window
         if (step.Type.Equals("destination", StringComparison.OrdinalIgnoreCase) && _destinationBox is { } destBox)
         {
             var destination = (destBox.Text ?? string.Empty).Trim();
+            if (!WizardDestination.TryValidate(destination, out var destinationError))
+            {
+                if (_destinationError is not null)
+                {
+                    _destinationError.Text = destinationError;
+                    _destinationError.IsVisible = true;
+                }
+                return;
+            }
+
+            if (_destinationError is not null)
+                _destinationError.IsVisible = false;
             InstallBootstrap.InstallDirectory = destination;
             DetectExistingInstallAtSelectedDestination(destination);
         }
         else if (step.Type.Equals("features", StringComparison.OrdinalIgnoreCase))
         {
             CaptureFeatureSelections();
+        }
+
+        if (_installFailed
+            && _steps[_stepIndex].Type.Equals("progress", StringComparison.OrdinalIgnoreCase))
+        {
+            Close();
+            return;
         }
 
         if (_stepIndex >= _steps.Count - 1)
@@ -540,6 +567,7 @@ public partial class MainWindow : Window
     {
         _installCts = new CancellationTokenSource();
         _installInProgress = true;
+        _installFailed = false;
         _installTouchedDisk = false;
         _activeInstallDirectory = null;
         _activeInstallMode = InstallBootstrap.SelectedInstallMode;
@@ -622,6 +650,10 @@ public partial class MainWindow : Window
                 AppendProgressEntry("Error: " + ex.Message);
                 if (_progressBar is not null)
                     _progressBar.IsIndeterminate = false;
+                _installFailed = true;
+                NextButton.Content = "Close";
+                NextButton.IsEnabled = true;
+                BackButton.IsEnabled = !_installTouchedDisk;
                 CancelButton.IsEnabled = false;
             });
         }
@@ -718,8 +750,11 @@ public partial class MainWindow : Window
 
     private void OnBack(object? sender, RoutedEventArgs e)
     {
-        if (_stepIndex > 0)
+        if (_stepIndex > 0 && !_installTouchedDisk)
+        {
+            _installFailed = false;
             RenderStep(_stepIndex - 1);
+        }
     }
 
     private async void OnCancel(object? sender, RoutedEventArgs e)
