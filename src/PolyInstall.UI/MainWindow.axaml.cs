@@ -18,6 +18,8 @@ public partial class MainWindow : Window
 {
     private const string DefaultBrandLogoPngAvares = "avares://PolyInstall.UI/Assets/polyinstall-icon.png";
     private int _stepIndex;
+    private bool _eulaAccepted;
+    private bool _eulaLoaded;
     private TextBox? _destinationBox;
     private TextBlock? _progressText;
     private TextBlock? _progressLogText;
@@ -144,6 +146,11 @@ public partial class MainWindow : Window
         StepTitle.Text = step.Title ?? step.Type;
         StepContent.Content = BuildStepUi(step);
         NextButton.Content = index == _steps.Count - 1 ? "Close" : "Next";
+        if (_steps[index].Type.Equals("eula", StringComparison.OrdinalIgnoreCase))
+            NextButton.IsEnabled = WizardEula.CanAdvance(_eulaLoaded, _eulaAccepted);
+        else if (!_installInProgress)
+            NextButton.IsEnabled = true;
+
         // After a successful install, Cancel no longer makes sense — only Close.
         if (_installRan)
             CancelButton.IsEnabled = false;
@@ -316,21 +323,45 @@ public partial class MainWindow : Window
 
     private Control BuildEula(WizardStep step)
     {
+        _eulaLoaded = false;
         var path = step.Source;
         if (string.IsNullOrWhiteSpace(path))
-            return new TextBlock { Text = "No EULA source configured." };
-        var full = Path.IsPathRooted(path)
-            ? path
-            : Path.Combine(InstallBootstrap.ExtractRoot, path.Replace('/', Path.DirectorySeparatorChar));
+            return new TextBlock { Text = WizardEula.MissingSourceMessage, TextWrapping = TextWrapping.Wrap };
+
+        var full = WizardEula.ResolvePath(InstallBootstrap.ExtractRoot, path);
         if (!File.Exists(full))
-            return new TextBlock { Text = $"EULA file not found: {full}" };
-        return new ScrollViewer
+            return new TextBlock { Text = WizardEula.MissingFileMessage, TextWrapping = TextWrapping.Wrap };
+
+        _eulaLoaded = true;
+        var accept = new CheckBox
         {
-            VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
-            Content = new TextBlock
+            Content = "I accept the licence terms",
+            IsChecked = _eulaAccepted,
+            Margin = new Thickness(0, 12, 0, 0),
+        };
+        accept.IsCheckedChanged += (_, _) =>
+        {
+            _eulaAccepted = accept.IsChecked == true;
+            NextButton.IsEnabled = WizardEula.CanAdvance(_eulaLoaded, _eulaAccepted);
+        };
+        DockPanel.SetDock(accept, Dock.Bottom);
+
+        return new DockPanel
+        {
+            Children =
             {
-                Text = File.ReadAllText(full),
-                TextWrapping = TextWrapping.Wrap,
+                accept,
+                new ScrollViewer
+                {
+                    VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
+                    Padding = new Thickness(0, 0, 0, 12),
+                    Content = new TextBlock
+                    {
+                        Text = File.ReadAllText(full),
+                        TextWrapping = TextWrapping.Wrap,
+                        Margin = new Thickness(0, 0, 0, 8),
+                    },
+                },
             },
         };
     }
@@ -498,6 +529,12 @@ public partial class MainWindow : Window
     private async void OnNext(object? sender, RoutedEventArgs e)
     {
         var step = _steps[_stepIndex];
+        if (step.Type.Equals("eula", StringComparison.OrdinalIgnoreCase)
+            && !WizardEula.CanAdvance(_eulaLoaded, _eulaAccepted))
+        {
+            return;
+        }
+
         if (step.Type.Equals("destination", StringComparison.OrdinalIgnoreCase) && _destinationBox is { } destBox)
         {
             var destination = (destBox.Text ?? string.Empty).Trim();

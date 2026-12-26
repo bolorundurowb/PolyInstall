@@ -126,6 +126,7 @@ Windows and macOS installers also support optional code signing, with notarizati
 
 Use a graphical wizard for interactive desktop installation, or set `ui.mode: silent` to produce a smaller installer
 without a graphical interface. Wizard installers also accept `--silent` for unattended deployment.
+A licence step requires an explicit accept action before setup continues. Silent installs still use `--accept-eula`.
 
 On Windows, PolyInstall can register an uninstaller in Apps & Features. On Linux and macOS, use the original
 installer with `--uninstall --install-dir <absolute-directory>`.
