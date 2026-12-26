@@ -14,7 +14,7 @@ public static class DmgPackager
         {
             var name = Path.GetFileName(bundleMachOPath);
             var destination = Path.Combine(stage.FullName, name);
-            Run("ditto", bundleMachOPath, destination);
+            Run("/usr/bin/ditto", bundleMachOPath, destination);
             Directory.CreateSymbolicLink(Path.Combine(stage.FullName, "Applications"), "/Applications");
             Run("hdiutil", "create", "-volname", volumeLabel, "-srcfolder", stage.FullName,
                 "-format", "UDZO", "-ov", outputDmgPath);
@@ -23,7 +23,7 @@ public static class DmgPackager
         }
         finally
         {
-            stage.Delete(recursive: true);
+            TryDelete(stage.FullName);
         }
     }
 
@@ -40,8 +40,36 @@ public static class DmgPackager
         using var process = Process.Start(info) ?? throw new InvalidOperationException($"Could not start {tool}.");
         var output = process.StandardOutput.ReadToEndAsync();
         var error = process.StandardError.ReadToEndAsync();
+        if (!process.WaitForExit(milliseconds: 300_000))
+        {
+            try
+            {
+                process.Kill(entireProcessTree: true);
+            }
+            catch (InvalidOperationException)
+            {
+                // The process exited between the timeout and the kill attempt.
+            }
+
+            process.WaitForExit();
+            throw new InvalidOperationException($"{tool} timed out after 5 minutes.");
+        }
+
         process.WaitForExit();
         if (process.ExitCode != 0)
             throw new InvalidOperationException($"{tool} failed ({process.ExitCode}): {error.GetAwaiter().GetResult()}\n{output.GetAwaiter().GetResult()}");
+    }
+
+    private static void TryDelete(string path)
+    {
+        try
+        {
+            if (Directory.Exists(path))
+                Directory.Delete(path, recursive: true);
+        }
+        catch
+        {
+            // Best-effort cleanup so a delete failure cannot hide the packaging error.
+        }
     }
 }
