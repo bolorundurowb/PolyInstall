@@ -126,6 +126,8 @@ Windows and macOS installers also support optional code signing, with notarizati
 
 Use a graphical wizard for interactive desktop installation, or set `ui.mode: silent` to produce a smaller installer
 without a graphical interface. Wizard installers also accept `--silent` for unattended deployment.
+The wizard header prefers the packaged application's logo. Set `ui.logo_path` to override that choice. When no
+product branding is available, the header image is hidden.
 
 On Windows, PolyInstall can register an uninstaller in Apps & Features. On Linux and macOS, use the original
 installer with `--uninstall --install-dir <absolute-directory>`.
