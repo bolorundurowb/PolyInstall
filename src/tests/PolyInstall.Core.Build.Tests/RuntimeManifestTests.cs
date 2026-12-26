@@ -30,4 +30,25 @@ public class RuntimeManifestTests
         build.GetProperty("installer_target").GetString().Must().Be("windows-x64");
         ReferenceEquals(signing, manifest.Build.Signing).Must().BeTrue();
     }
+
+    [Fact]
+    public void SerializeRuntimeManifest_ShouldOmitPortableZip_WhenBuildSettingsContainPortableZip()
+    {
+        var portable = new PortableZipOptions { SourceDir = "publish/{target}", Mode = "alongside" };
+        var manifest = new InstallManifest
+        {
+            Build = new BuildConfiguration
+            {
+                PortableZip = portable,
+                InstallerTarget = "windows-x64",
+            },
+        };
+
+        using var json = JsonDocument.Parse(InstallerBuildPipeline.SerializeRuntimeManifest(manifest));
+        var build = json.RootElement.GetProperty("build");
+
+        build.TryGetProperty("portable_zip", out _).Must().BeFalse();
+        ReferenceEquals(portable, manifest.Build.PortableZip).Must().BeTrue();
+        portable.SourceDir.Must().Be("publish/{target}");
+    }
 }

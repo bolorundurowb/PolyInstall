@@ -124,6 +124,12 @@ For more configuration options, see the [complete sample manifest](examples/poly
 AppImage packaging requires a Linux build host with `mksquashfs`. DMG packaging requires macOS with `hdiutil`.
 Windows and macOS installers also support optional code signing, with notarization available for macOS DMGs.
 
+Set `build.portable_zip.source_dir` to a publish directory relative to the build base. Use `mode: alongside`
+(the default) to emit both an installer and a ZIP, or `mode: only` to produce the ZIP without installer files or
+stubs. With multiple targets, include `{target}` in the source directory. For macOS targets, build on macOS and
+point the source directory at the signed `.app` bundle, or at a directory that contains exactly one `.app`.
+Each ZIP is versioned and listed as `portable-zip` in the build output metadata.
+
 Use a graphical wizard for interactive desktop installation, or set `ui.mode: silent` to produce a smaller installer
 without a graphical interface. Wizard installers also accept `--silent` for unattended deployment.
 
@@ -172,9 +178,3 @@ in your target environments before distributing them.
 
 See [LICENSE](LICENSE). Third-party notices are available in [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt).
 
-
-### Portable ZIP releases
-
-Set `build.portable_zip.source_dir` to your publish directory relative to the build base. Use `mode: alongside` (the default) to emit both an installer and a ZIP, or `mode: only` to produce the ZIP without installer files or stubs. With multiple targets, include `{target}` in the source directory. Each ZIP is versioned and listed as `portable-zip` in the build output metadata.
-
-For macOS targets, build on macOS and point the source directory at the signed `.app` bundle. PolyInstall preserves the bundle root, executable permissions, relative links and signature using Apple's `ditto` tool.

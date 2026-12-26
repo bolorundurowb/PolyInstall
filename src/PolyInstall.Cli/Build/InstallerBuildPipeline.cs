@@ -80,17 +80,27 @@ public static class InstallerBuildPipeline
         var portableArtifacts = new List<BuildArtifact>();
         if (manifest.Build.PortableZip is { } portable)
         {
-            foreach (var target in manifest.Build.Targets)
+            try
             {
-                ct.ThrowIfCancellationRequested();
-                var source = Path.GetFullPath(Path.Combine(baseDirectory,
-                    portable.SourceDir.Replace("{target}", target, StringComparison.Ordinal)));
-                var outputDirectory = Path.GetFullPath(Path.Combine(baseDirectory, manifest.Build.OutputDir));
-                var name = SanitizeProductName($"{manifest.Metadata.Name}-{manifest.Metadata.Version}-{target}-portable");
-                var destination = Path.Combine(outputDirectory, name + ".zip");
-                await PortableZipPackager.CreateAsync(source, destination, target, ct);
-                portableArtifacts.Add(new BuildArtifact(target, RidMapping.ToDotNetRid(target),
-                    "portable-zip", destination, new FileInfo(destination).Length));
+                foreach (var target in manifest.Build.Targets)
+                {
+                    ct.ThrowIfCancellationRequested();
+                    var source = Path.GetFullPath(Path.Combine(baseDirectory,
+                        portable.SourceDir.Replace("{target}", target, StringComparison.Ordinal)));
+                    if (!IsWithinDirectory(baseDirectory, source))
+                        throw new InvalidOperationException($"Portable ZIP source path escapes the build base: {portable.SourceDir}");
+                    var outputDirectory = Path.GetFullPath(Path.Combine(baseDirectory, manifest.Build.OutputDir));
+                    var destination = Path.Combine(outputDirectory, ResolvePortableZipName(manifest, target));
+                    await PortableZipPackager.CreateAsync(source, destination, target, ct);
+                    portableArtifacts.Add(new BuildArtifact(target, RidMapping.ToDotNetRid(target),
+                        "portable-zip", destination, new FileInfo(destination).Length));
+                }
+            }
+            catch
+            {
+                foreach (var artifact in portableArtifacts)
+                    TryDelete(artifact.Path);
+                throw;
             }
 
             if (portable.Mode == "only")
@@ -508,6 +518,35 @@ public static class InstallerBuildPipeline
 
         var safeName = SanitizeProductName(manifest.Metadata.Name);
         return $"{safeName}-{target}{extension}";
+    }
+
+    private static string ResolvePortableZipName(InstallManifest manifest, string target)
+    {
+        if (!string.IsNullOrWhiteSpace(manifest.Build.OutputName))
+        {
+            var resolved = ResolveOutputName(manifest, target, "");
+            if (resolved.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+                resolved = resolved[..^4];
+            else if (resolved.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+                resolved = resolved[..^4];
+            return resolved + "-portable.zip";
+        }
+
+        return SanitizeProductName($"{manifest.Metadata.Name}-{manifest.Metadata.Version}-{target}-portable") + ".zip";
+    }
+
+    private static bool IsWithinDirectory(string directory, string path)
+    {
+        var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        var root = Path.GetFullPath(directory)
+            .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
+            + Path.DirectorySeparatorChar;
+        var full = Path.GetFullPath(path);
+        return full.StartsWith(root, comparison)
+            || string.Equals(
+                full.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar),
+                root.TrimEnd(Path.DirectorySeparatorChar),
+                comparison);
     }
 
     private static string SanitizeProductName(string name)
