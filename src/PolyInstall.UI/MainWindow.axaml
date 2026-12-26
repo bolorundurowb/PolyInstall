@@ -5,7 +5,7 @@
         MinWidth="480" MinHeight="360"
         MaxWidth="900" MaxHeight="720"
         WindowStartupLocation="CenterScreen">
-    <Grid Margin="16" RowDefinitions="Auto,Auto,*,Auto">
+    <Grid Margin="16" RowDefinitions="Auto,Auto,Auto,*,Auto">
         <Image Name="BrandLogoImage"
                Grid.Row="0"
                Width="48"
@@ -14,13 +14,17 @@
                Margin="0,0,0,12"
                Stretch="Uniform"
                IsVisible="False" />
-        <TextBlock Name="StepTitle"
+        <TextBlock Name="StepCaption"
                    Grid.Row="1"
+                   Opacity="0.75"
+                   Margin="0,0,0,4" />
+        <TextBlock Name="StepTitle"
+                   Grid.Row="2"
                    FontSize="20"
                    FontWeight="SemiBold"
                    Margin="0,0,0,12" />
-        <ContentControl Name="StepContent" Grid.Row="2" />
-        <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,16,0,0">
+        <ContentControl Name="StepContent" Grid.Row="3" />
+        <StackPanel Grid.Row="4" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,16,0,0">
             <Button Name="BackButton" Content="Back" Click="OnBack" />
             <Button Name="NextButton" Content="Next" Click="OnNext" />
             <Button Name="CancelButton" Content="Cancel" Click="OnCancel" />

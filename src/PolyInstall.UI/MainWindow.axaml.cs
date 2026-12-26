@@ -139,14 +139,19 @@ public partial class MainWindow : Window
         _stepIndex = index;
         // Once an install run has completed, Back must stay disabled — re-entering earlier
         // steps after files have been touched leads to inconsistent state.
-        BackButton.IsEnabled = index > 0 && !_installRan;
+        BackButton.IsEnabled = WizardChrome.ShowBack(index, _installRan, _installInProgress);
+        BackButton.IsVisible = BackButton.IsEnabled;
         var step = _steps[index];
+        StepCaption.Text = WizardChrome.StepCaption(index, _steps.Count);
         StepTitle.Text = step.Title ?? step.Type;
         StepContent.Content = BuildStepUi(step);
         NextButton.Content = index == _steps.Count - 1 ? "Close" : "Next";
+        NextButton.IsVisible = WizardChrome.ShowNext(_installInProgress) || _installRan;
         // After a successful install, Cancel no longer makes sense — only Close.
         if (_installRan)
             CancelButton.IsEnabled = false;
+        CancelButton.IsVisible = WizardChrome.ShowCancel(_installRan, CancelButton.IsEnabled)
+            && !WizardChrome.IsFinish(_steps, index);
     }
 
     private Control BuildStepUi(WizardStep step)
@@ -509,7 +514,9 @@ public partial class MainWindow : Window
             CaptureFeatureSelections();
         }
 
-        if (_stepIndex >= _steps.Count - 1)
+        if (_stepIndex >= _steps.Count - 1
+            || (NextButton.Content as string == "Close"
+                && _steps[_stepIndex].Type.Equals("progress", StringComparison.OrdinalIgnoreCase)))
         {
             Close();
             return;
@@ -545,6 +552,8 @@ public partial class MainWindow : Window
         _activeInstallMode = InstallBootstrap.SelectedInstallMode;
         BackButton.IsEnabled = false;
         NextButton.IsEnabled = false;
+        BackButton.IsVisible = false;
+        NextButton.IsVisible = false;
 
         try
         {
@@ -574,7 +583,11 @@ public partial class MainWindow : Window
                     ExistingInstall = InstallBootstrap.ExistingInstall,
                     CancellationToken = _installCts.Token,
                     Progress = QueueProgressEntry,
-                    OnFinalising = () => Dispatcher.UIThread.Post(() => CancelButton.IsEnabled = false),
+                    OnFinalising = () => Dispatcher.UIThread.Post(() =>
+                    {
+                        CancelButton.IsEnabled = false;
+                        CancelButton.IsVisible = false;
+                    }),
                     OnInstallDirectoryPrepared = info =>
                     {
                         _installTouchedDisk = true;
@@ -607,6 +620,8 @@ public partial class MainWindow : Window
                 NextButton.IsEnabled = true;
                 BackButton.IsEnabled = false;
                 CancelButton.IsEnabled = false;
+                if (_stepIndex < _steps.Count - 1)
+                    RenderStep(_stepIndex + 1);
             });
         }
         catch (OperationCanceledException)
@@ -622,7 +637,11 @@ public partial class MainWindow : Window
                 AppendProgressEntry("Error: " + ex.Message);
                 if (_progressBar is not null)
                     _progressBar.IsIndeterminate = false;
+                NextButton.IsVisible = true;
+                NextButton.IsEnabled = true;
+                NextButton.Content = "Close";
                 CancelButton.IsEnabled = false;
+                CancelButton.IsVisible = false;
             });
         }
         finally
