@@ -124,6 +124,11 @@ For more configuration options, see the [complete sample manifest](examples/poly
 AppImage packaging requires a Linux build host with `mksquashfs`. DMG packaging requires macOS with `hdiutil`.
 Windows and macOS installers also support optional code signing, with notarization available for macOS DMGs.
 
+On a macOS build host, set `build.macos.package: dmg` and `build.macos.app_bundle: Release/MyApp.app` with one
+macOS target to package a pre-built app directly. The image preserves the app bundle and includes an Applications
+shortcut. Installer payload files and stubs are optional in this mode. Existing DMG signing and notarisation
+settings apply.
+
 Use a graphical wizard for interactive desktop installation, or set `ui.mode: silent` to produce a smaller installer
 without a graphical interface. Wizard installers also accept `--silent` for unattended deployment.
 
