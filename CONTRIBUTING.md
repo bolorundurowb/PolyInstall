@@ -61,6 +61,9 @@ For changes to payload compression, see the [Windows payload compression benchma
 - Keep PRs focused and reviewable.
 - Include or update tests for functional changes.
 - Keep documentation aligned with behaviour changes.
+- For every wizard or installer UI change, capture screenshots with the Avalonia headless platform,
+  store them under `docs/screenshots/`, and attach them to the pull request. See
+  [docs/screenshots/README.md](docs/screenshots/README.md).
 - Ensure CI is passing before merge.
 
 ## Commit messages
