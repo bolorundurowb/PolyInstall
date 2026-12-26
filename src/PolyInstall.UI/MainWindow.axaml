@@ -22,8 +22,8 @@
         <ContentControl Name="StepContent" Grid.Row="2" />
         <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,16,0,0">
             <Button Name="BackButton" Content="Back" Click="OnBack" />
-            <Button Name="NextButton" Content="Next" Click="OnNext" />
-            <Button Name="CancelButton" Content="Cancel" Click="OnCancel" />
+            <Button Name="NextButton" Content="Next" Classes="accent" IsDefault="True" Click="OnNext" />
+            <Button Name="CancelButton" Content="Cancel" Classes="flat" IsCancel="True" Click="OnCancel" />
         </StackPanel>
     </Grid>
 </Window>
