@@ -139,6 +139,8 @@ Use a graphical wizard for interactive desktop installation, or set `ui.mode: si
 without a graphical interface. Wizard installers also accept `--silent` for unattended deployment.
 The wizard header prefers the packaged application's logo. Set `ui.logo_path` to override that choice. When no
 product branding is available, the header image is hidden.
+Welcome, destination, and progress pages wrap long paths. The progress status line and log stay free of internal
+payload paths such as `.polyinstall/tools`.
 A licence step requires an explicit accept action before setup continues. Silent installs still use `--accept-eula`.
 Forward buttons are labelled for the current step, including **I accept**, **Install**, **Update**, **Repair**,
 **Finish**, and **Close**.
@@ -147,8 +149,9 @@ when no files have been written.
 The wizard marks the forward action with the accent style, keeps Cancel quieter, and lets Enter and Escape activate
 the default and cancel buttons.
 
-On Windows, PolyInstall can register an uninstaller in Apps & Features. On Linux and macOS, use the original
-installer with `--uninstall --install-dir <absolute-directory>`.
+On Windows, PolyInstall can register an uninstaller in Apps & Features. Interactive uninstall asks
+`Are you sure you want to remove {product} from this computer?` with Yes/No, and No is the default. Quiet uninstall
+(`--quiet`) skips the prompt. On Linux and macOS, use the original installer with `--uninstall --install-dir <absolute-directory>`.
 
 See the [installer comparison](https://bolorundurowb.github.io/PolyInstall/#installer-comparison) for packaging,
 customisation and uninstall trade-offs when evaluating PolyInstall alongside other installer generators.

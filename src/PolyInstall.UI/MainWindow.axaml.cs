@@ -297,12 +297,7 @@ public partial class MainWindow : Window
     {
         var manifest = InstallBootstrap.Manifest;
         var existing = InstallBootstrap.ExistingInstall;
-        if (existing is null)
-            return $"Welcome to {manifest.Metadata.Name} {manifest.Metadata.Version}.";
-
-        return InstallBootstrap.SelectedInstallMode == InstallMode.Repair
-            ? $"{manifest.Metadata.Name} {manifest.Metadata.Version} is already installed. Setup will repair the existing installation at:\n{existing.InstallLocation}"
-            : $"Update {manifest.Metadata.Name} from {existing.DisplayVersion} to {manifest.Metadata.Version}.\nExisting installation:\n{existing.InstallLocation}";
+        return WizardPresentation.Welcome(manifest, existing, InstallBootstrap.SelectedInstallMode);
     }
 
     private string BuildFinishText()
@@ -376,6 +371,9 @@ public partial class MainWindow : Window
             Text = def,
             PlaceholderText = "Install folder",
             IsReadOnly = knownExisting is not null,
+            TextWrapping = TextWrapping.Wrap,
+            AcceptsReturn = false,
+            MinHeight = 32,
         };
         var browseButton = new Button { Content = "Browse...", MinWidth = 96, IsEnabled = knownExisting is null };
         browseButton.Click += OnBrowseDestination;
@@ -478,12 +476,12 @@ public partial class MainWindow : Window
     {
         _progressText = new TextBlock { Text = "Preparing…", TextWrapping = TextWrapping.Wrap };
         _progressBar = new ProgressBar { IsIndeterminate = true, Height = 8, HorizontalAlignment = HorizontalAlignment.Stretch };
-        _progressLogText = step.ShowLogs ? new TextBlock { TextWrapping = TextWrapping.NoWrap } : null;
+        _progressLogText = step.ShowLogs ? new TextBlock { TextWrapping = TextWrapping.Wrap } : null;
         _progressLogViewer = step.ShowLogs ? new ScrollViewer
         {
             Height = 170,
             VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
-            HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
+            HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled,
             Content = _progressLogText,
         } : null;
         var panel = new StackPanel
@@ -505,7 +503,7 @@ public partial class MainWindow : Window
         Dispatcher.UIThread.Post(() =>
         {
             if (_progressText is not null)
-                _progressText.Text = entry;
+                _progressText.Text = WizardPresentation.StatusLine(entry);
             AppendProgressEntry(entry);
         });
     }
@@ -515,14 +513,14 @@ public partial class MainWindow : Window
         await Dispatcher.UIThread.InvokeAsync(() =>
         {
             if (_progressText is not null)
-                _progressText.Text = entry;
+                _progressText.Text = WizardPresentation.StatusLine(entry);
             AppendProgressEntry(entry);
         });
     }
 
     private void AppendProgressEntry(string entry)
     {
-        if (_progressLogText is null)
+        if (_progressLogText is null || WizardPresentation.IsInternalLogEntry(entry))
             return;
 
         _progressLogText.Text = string.IsNullOrEmpty(_progressLogText.Text)

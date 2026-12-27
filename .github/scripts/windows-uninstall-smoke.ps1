@@ -11,7 +11,7 @@ $work = [IO.Directory]::CreateTempSubdirectory('polyinstall-uninstall-')
 $name = 'PolyInstallSmoke-' + [guid]::NewGuid().ToString('N')
 $uninstallRoot = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall'
 
-# Send the OK command to the confirmation dialog owned by the uninstaller.
+# Send the Yes command to the confirmation dialog owned by the uninstaller.
 Add-Type -TypeDefinition @'
 using System;
 using System.Runtime.InteropServices;
@@ -30,19 +30,19 @@ public static class SmokeUninstallDialog
     [DllImport("user32.dll", EntryPoint = "PostMessageW")]
     private static extern bool PostMessage(IntPtr window, uint message, IntPtr wParam, IntPtr lParam);
 
-    public static bool Accept(uint processId)
+    public static bool Accept(uint processId, string caption)
     {
         IntPtr dialog = IntPtr.Zero;
-        while ((dialog = FindWindowEx(IntPtr.Zero, dialog, "#32770", "Uninstall")) != IntPtr.Zero)
+        while ((dialog = FindWindowEx(IntPtr.Zero, dialog, "#32770", caption)) != IntPtr.Zero)
         {
             GetWindowThreadProcessId(dialog, out uint owner);
             if (owner != processId)
                 continue;
 
-            const int ok = 1;
+            const int yes = 6;
             const uint command = 0x0111;
-            IntPtr button = GetDlgItem(dialog, ok);
-            return button != IntPtr.Zero && PostMessage(dialog, command, new IntPtr(ok), button);
+            IntPtr button = GetDlgItem(dialog, yes);
+            return button != IntPtr.Zero && PostMessage(dialog, command, new IntPtr(yes), button);
         }
         return false;
     }
@@ -137,7 +137,7 @@ services:
                         throw 'The uninstall confirmation dialog did not appear.'
                     }
                     Start-Sleep -Milliseconds 200
-                } until ([SmokeUninstallDialog]::Accept($process.Id))
+                } until ([SmokeUninstallDialog]::Accept($process.Id, $name))
             }
             if (!$process.WaitForExit(30000) -or $process.ExitCode -ne 0) {
                 throw "Windows uninstall failed via the $entryPoint command."
