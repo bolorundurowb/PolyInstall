@@ -32,6 +32,27 @@ public class RuntimeManifestTests
     }
 
     [Fact]
+    public void SerializeRuntimeManifest_ShouldOmitPortableZip_WhenBuildSettingsContainPortableZip()
+    {
+        var portable = new PortableZipOptions { SourceDir = "publish/{target}", Mode = "alongside" };
+        var manifest = new InstallManifest
+        {
+            Build = new BuildConfiguration
+            {
+                PortableZip = portable,
+                InstallerTarget = "windows-x64",
+            },
+        };
+
+        using var json = JsonDocument.Parse(InstallerBuildPipeline.SerializeRuntimeManifest(manifest));
+        var build = json.RootElement.GetProperty("build");
+
+        build.TryGetProperty("portable_zip", out _).Must().BeFalse();
+        ReferenceEquals(portable, manifest.Build.PortableZip).Must().BeTrue();
+        portable.SourceDir.Must().Be("publish/{target}");
+    }
+
+    [Fact]
     public void SerializeRuntimeManifest_ShouldOmitAppBundle_WhenBuildSettingsContainDirectDmgPath()
     {
         var macos = new MacOsBuildOptions { Package = "dmg", AppBundle = "Release/MyApp.app" };
