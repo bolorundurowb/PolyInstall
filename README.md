@@ -137,6 +137,8 @@ settings apply.
 
 Use a graphical wizard for interactive desktop installation, or set `ui.mode: silent` to produce a smaller installer
 without a graphical interface. Wizard installers also accept `--silent` for unattended deployment.
+Welcome, destination, and progress pages wrap long paths. The progress status line and log stay free of internal
+payload paths such as `.polyinstall/tools`.
 A licence step requires an explicit accept action before setup continues. Silent installs still use `--accept-eula`.
 Forward buttons are labelled for the current step, including **I accept**, **Install**, **Update**, **Repair**,
 **Finish**, and **Close**.
@@ -193,4 +195,3 @@ in your target environments before distributing them.
 ## Licence
 
 See [LICENSE](LICENSE). Third-party notices are available in [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt).
-
