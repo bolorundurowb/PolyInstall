@@ -143,8 +143,11 @@ public partial class MainWindow : Window
         _stepIndex = index;
         // Once an install run has completed, Back must stay disabled — re-entering earlier
         // steps after files have been touched leads to inconsistent state.
-        BackButton.IsEnabled = index > 0 && !_installRan;
+        BackButton.IsEnabled = WizardChrome.ShowBack(index, _installRan, _installInProgress)
+            && !_installTouchedDisk;
+        BackButton.IsVisible = BackButton.IsEnabled;
         var step = _steps[index];
+        StepCaption.Text = WizardChrome.StepCaption(index, _steps.Count);
         StepTitle.Text = step.Title ?? step.Type;
         StepContent.Content = BuildStepUi(step);
         NextButton.Content = WizardActionLabels.Forward(
@@ -152,6 +155,12 @@ public partial class MainWindow : Window
             index,
             InstallBootstrap.SelectedInstallMode,
             _installRan);
+        if (_installFailed
+            && step.Type.Equals("progress", StringComparison.OrdinalIgnoreCase))
+        {
+            NextButton.Content = "Close";
+        }
+        NextButton.IsVisible = WizardChrome.ShowNext(_installInProgress) || _installRan || _installFailed;
         if (step.Type.Equals("eula", StringComparison.OrdinalIgnoreCase))
             NextButton.IsEnabled = WizardEula.CanAdvance(_eulaLoaded, _eulaAccepted);
         else if (!_installInProgress)
@@ -160,15 +169,12 @@ public partial class MainWindow : Window
         // After a successful install, Cancel no longer makes sense — only Close.
         if (_installRan)
             CancelButton.IsEnabled = false;
-        if (WizardActionLabels.IsFinishPage(_steps, index))
+        CancelButton.IsVisible = WizardChrome.ShowCancel(_installRan, CancelButton.IsEnabled)
+            && !WizardChrome.IsFinish(_steps, index);
+        if (WizardChrome.IsFinish(_steps, index))
         {
             BackButton.IsVisible = false;
             CancelButton.IsVisible = false;
-        }
-        else
-        {
-            BackButton.IsVisible = true;
-            CancelButton.IsVisible = true;
         }
     }
 
@@ -585,7 +591,9 @@ public partial class MainWindow : Window
             return;
         }
 
-        if (_stepIndex >= _steps.Count - 1)
+        if (_stepIndex >= _steps.Count - 1
+            || (NextButton.Content as string == "Close"
+                && _steps[_stepIndex].Type.Equals("progress", StringComparison.OrdinalIgnoreCase)))
         {
             Close();
             return;
@@ -622,6 +630,8 @@ public partial class MainWindow : Window
         _activeInstallMode = InstallBootstrap.SelectedInstallMode;
         BackButton.IsEnabled = false;
         NextButton.IsEnabled = false;
+        BackButton.IsVisible = false;
+        NextButton.IsVisible = false;
 
         try
         {
@@ -651,7 +661,11 @@ public partial class MainWindow : Window
                     ExistingInstall = InstallBootstrap.ExistingInstall,
                     CancellationToken = _installCts.Token,
                     Progress = QueueProgressEntry,
-                    OnFinalising = () => Dispatcher.UIThread.Post(() => CancelButton.IsEnabled = false),
+                    OnFinalising = () => Dispatcher.UIThread.Post(() =>
+                    {
+                        CancelButton.IsEnabled = false;
+                        CancelButton.IsVisible = false;
+                    }),
                     OnInstallDirectoryPrepared = info =>
                     {
                         _installTouchedDisk = true;
@@ -689,6 +703,8 @@ public partial class MainWindow : Window
                 NextButton.IsEnabled = true;
                 BackButton.IsEnabled = false;
                 CancelButton.IsEnabled = false;
+                if (_stepIndex < _steps.Count - 1)
+                    RenderStep(_stepIndex + 1);
             });
         }
         catch (OperationCanceledException)
@@ -705,10 +721,13 @@ public partial class MainWindow : Window
                 if (_progressBar is not null)
                     _progressBar.IsIndeterminate = false;
                 _installFailed = true;
-                NextButton.Content = "Close";
+                NextButton.IsVisible = true;
                 NextButton.IsEnabled = true;
+                NextButton.Content = "Close";
                 BackButton.IsEnabled = !_installTouchedDisk;
+                BackButton.IsVisible = BackButton.IsEnabled;
                 CancelButton.IsEnabled = false;
+                CancelButton.IsVisible = false;
             });
         }
         finally

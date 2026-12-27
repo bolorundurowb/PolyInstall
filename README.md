@@ -144,6 +144,8 @@ Forward buttons are labelled for the current step, including **I accept**, **Ins
 **Finish**, and **Close**.
 The destination step rejects an empty folder. If installation fails, Close remains available, and Back is available
 when no files have been written.
+The wizard shows the current step, hides footer actions that cannot be used, and opens the finish page after a
+successful install.
 The wizard marks the forward action with the accent style, keeps Cancel quieter, and lets Enter and Escape activate
 the default and cancel buttons.
 
