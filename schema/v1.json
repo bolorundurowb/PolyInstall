@@ -369,6 +369,12 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
+        "app_bundle": {
+          "type": [
+            "null",
+            "string"
+          ]
+        },
         "package": {
           "type": "string"
         }

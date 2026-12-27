@@ -114,6 +114,8 @@ Per `build.targets` entry:
 
 Portable ZIP outputs are created in the CLI from the supplied publish directory. ZIP-only builds skip the installer pipeline and stub lookup. For macOS targets the source may be the `.app` itself or a directory that contains exactly one `.app`; those archives use the native `ditto` tool to preserve the bundle and its metadata. Other targets are packed with Unix permission bits, relative symbolic links, and a ZIP version-made-by of Unix so Linux and macOS extractors can restore executable files.
 
+A direct DMG build with `build.macos.app_bundle` skips the installer stub and payload pipeline. On macOS, `ditto` stages the existing app with its metadata and links, then `hdiutil` creates and verifies the image. The normal DMG signing flow applies.
+
 For signed macOS targets, the CLI removes the original signature from a copy of the stub before appending the bundle.
 It extends the Mach-O `__LINKEDIT` segment to include the bundle, then signs and strictly verifies the executable
 before publishing it. The new signature follows the existing payload footer. This requires a thin arm64 or x64 stub.

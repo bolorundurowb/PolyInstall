@@ -51,4 +51,24 @@ public class RuntimeManifestTests
         ReferenceEquals(portable, manifest.Build.PortableZip).Must().BeTrue();
         portable.SourceDir.Must().Be("publish/{target}");
     }
+
+    [Fact]
+    public void SerializeRuntimeManifest_ShouldOmitAppBundle_WhenBuildSettingsContainDirectDmgPath()
+    {
+        var macos = new MacOsBuildOptions { Package = "dmg", AppBundle = "Release/MyApp.app" };
+        var manifest = new InstallManifest
+        {
+            Build = new BuildConfiguration
+            {
+                Macos = macos,
+                InstallerTarget = "osx-arm64",
+            },
+        };
+
+        using var json = JsonDocument.Parse(InstallerBuildPipeline.SerializeRuntimeManifest(manifest));
+        var build = json.RootElement.GetProperty("build");
+
+        build.GetProperty("macos").TryGetProperty("app_bundle", out _).Must().BeFalse();
+        macos.AppBundle.Must().Be("Release/MyApp.app");
+    }
 }
