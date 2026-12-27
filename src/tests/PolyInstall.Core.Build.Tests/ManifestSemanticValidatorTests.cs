@@ -636,6 +636,46 @@ public class ManifestSemanticValidatorTests
     }
 
     [Fact]
+    public void ValidateResult_ShouldAcceptDirectAppBundle_WhenDmgAndSingleMacOsTargetAreSet()
+    {
+        var manifest = CreateBaseManifest("user");
+        manifest.Build.Targets = ["osx-arm64"];
+        manifest.Build.Macos = new MacOsBuildOptions { Package = "dmg", AppBundle = "Release/MyApp.app" };
+        manifest.Files = [];
+
+        var result = ManifestSemanticValidator.ValidateResult(manifest);
+        result.IsValid.Must().BeTrue();
+    }
+
+    [Theory]
+    [InlineData("Release/MyApp.app", "none", "osx-arm64")]
+    [InlineData("../MyApp.app", "dmg", "osx-arm64")]
+    [InlineData("/tmp/MyApp.app", "dmg", "osx-arm64")]
+    [InlineData("Release/MyApp", "dmg", "osx-arm64")]
+    [InlineData("Release/MyApp.app", "dmg", "windows-x64")]
+    public void ValidateResult_ShouldEmitPI114_WhenDirectAppBundleIsInvalid(
+        string appBundle, string package, string target)
+    {
+        var manifest = CreateBaseManifest("user");
+        manifest.Build.Targets = [target];
+        manifest.Build.Macos = new MacOsBuildOptions { Package = package, AppBundle = appBundle };
+
+        var result = ManifestSemanticValidator.ValidateResult(manifest);
+        result.Diagnostics.Any(d => d.Code == "PI114").Must().BeTrue();
+    }
+
+    [Fact]
+    public void ValidateResult_ShouldEmitPI114_WhenDirectAppBundleHasMultipleTargets()
+    {
+        var manifest = CreateBaseManifest("user");
+        manifest.Build.Targets = ["osx-arm64", "osx-x64"];
+        manifest.Build.Macos = new MacOsBuildOptions { Package = "dmg", AppBundle = "Release/MyApp.app" };
+
+        var result = ManifestSemanticValidator.ValidateResult(manifest);
+        result.Diagnostics.Any(d => d.Code == "PI114").Must().BeTrue();
+    }
+
+    [Fact]
     public void Validate_MacOsNotarizationWithoutDmgPackage_Throws()
     {
         var manifest = CreateBaseManifest("user");
