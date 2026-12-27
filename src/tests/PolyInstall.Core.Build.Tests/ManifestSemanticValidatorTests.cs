@@ -619,6 +619,53 @@ public class ManifestSemanticValidatorTests
     }
 
     [Fact]
+    public void ValidateResult_ShouldAcceptPortableZip_WhenSourceDirIsRelative()
+    {
+        var manifest = CreateBaseManifest("user");
+        manifest.Build.PortableZip = new PortableZipOptions { SourceDir = "publish/{target}", Mode = "alongside" };
+
+        var result = ManifestSemanticValidator.ValidateResult(manifest);
+        result.IsValid.Must().BeTrue();
+    }
+
+    [Theory]
+    [InlineData("zip", "publish", "PI115")]
+    [InlineData("alongside", "../publish", "PI116")]
+    [InlineData("only", "/tmp/publish", "PI116")]
+    [InlineData("only", "", "PI116")]
+    public void ValidateResult_ShouldEmitPortableZipDiagnostic_WhenConfigurationIsInvalid(
+        string mode, string sourceDir, string code)
+    {
+        var manifest = CreateBaseManifest("user");
+        manifest.Build.PortableZip = new PortableZipOptions { SourceDir = sourceDir, Mode = mode };
+
+        var result = ManifestSemanticValidator.ValidateResult(manifest);
+        result.Diagnostics.Any(d => d.Code == code).Must().BeTrue();
+    }
+
+    [Fact]
+    public void ValidateResult_ShouldEmitPI117_WhenMultiplePortableZipTargetsOmitTargetPlaceholder()
+    {
+        var manifest = CreateBaseManifest("user");
+        manifest.Build.Targets = ["windows-x64", "linux-x64"];
+        manifest.Build.PortableZip = new PortableZipOptions { SourceDir = "publish", Mode = "alongside" };
+
+        var result = ManifestSemanticValidator.ValidateResult(manifest);
+        result.Diagnostics.Any(d => d.Code == "PI117").Must().BeTrue();
+    }
+
+    [Fact]
+    public void ValidateResult_ShouldAllowEmptyFiles_WhenPortableZipModeIsOnly()
+    {
+        var manifest = CreateBaseManifest("user");
+        manifest.Files = [];
+        manifest.Build.PortableZip = new PortableZipOptions { SourceDir = "publish", Mode = "only" };
+
+        var result = ManifestSemanticValidator.ValidateResult(manifest);
+        result.IsValid.Must().BeTrue();
+    }
+
+    [Fact]
     public void Validate_MacOsSigningWithoutMacOsTarget_Throws()
     {
         var manifest = CreateBaseManifest("user");

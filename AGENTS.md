@@ -291,10 +291,15 @@ dotnet build src/PolyInstall.slnx -c Release          # zero new warnings
 dotnet test  src/PolyInstall.slnx -c Release          # green (must pass on win/linux/mac)
 dotnet run --project src/PolyInstall.SchemaGen/…      # if manifest models changed (commit schema/v1.json)
 <publish stubs + run the sample build>                # if Core/UI/stub/pipeline behaviour changed
+<Avalonia headless screenshots attached to the PR>    # if wizard or installer UI changed
 ```
 
 **Every PR must answer:** What is the stub/artifact size impact? Which platforms were considered, and what is the
 behaviour where unsupported? Are new manifest keys optional and backward compatible? Which tests cover it?
+
+**UI screenshots:** every pull request that changes the wizard or other installer UI must include screenshots of the
+affected screens. Capture them with the Avalonia headless platform (`tools/PolyInstall.WizardScreenshots`), store them
+under `docs/screenshots/`, and attach them to the pull request. Do not use a live desktop session for those screenshots.
 
 **Do not:**
 - Add a package to `PolyInstall.Core` or `PolyInstall.UI` without explicit justification and sign-off in the PR.
