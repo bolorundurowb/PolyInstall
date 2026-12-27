@@ -145,8 +145,12 @@ public partial class MainWindow : Window
         var step = _steps[index];
         StepTitle.Text = step.Title ?? step.Type;
         StepContent.Content = BuildStepUi(step);
-        NextButton.Content = index == _steps.Count - 1 ? "Close" : "Next";
-        if (_steps[index].Type.Equals("eula", StringComparison.OrdinalIgnoreCase))
+        NextButton.Content = WizardActionLabels.Forward(
+            _steps,
+            index,
+            InstallBootstrap.SelectedInstallMode,
+            _installRan);
+        if (step.Type.Equals("eula", StringComparison.OrdinalIgnoreCase))
             NextButton.IsEnabled = WizardEula.CanAdvance(_eulaLoaded, _eulaAccepted);
         else if (!_installInProgress)
             NextButton.IsEnabled = true;
@@ -154,6 +158,16 @@ public partial class MainWindow : Window
         // After a successful install, Cancel no longer makes sense — only Close.
         if (_installRan)
             CancelButton.IsEnabled = false;
+        if (WizardActionLabels.IsFinishPage(_steps, index))
+        {
+            BackButton.IsVisible = false;
+            CancelButton.IsVisible = false;
+        }
+        else
+        {
+            BackButton.IsVisible = true;
+            CancelButton.IsVisible = true;
+        }
     }
 
     private Control BuildStepUi(WizardStep step)
@@ -641,6 +655,11 @@ public partial class MainWindow : Window
                 }
                 _installWarnings = result.Warnings;
                 _installRan = true;
+                NextButton.Content = WizardActionLabels.Forward(
+                    _steps,
+                    _stepIndex,
+                    InstallBootstrap.SelectedInstallMode,
+                    installCompleted: true);
                 NextButton.IsEnabled = true;
                 BackButton.IsEnabled = false;
                 CancelButton.IsEnabled = false;
