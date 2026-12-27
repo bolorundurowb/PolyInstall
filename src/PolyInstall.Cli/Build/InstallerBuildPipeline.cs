@@ -77,6 +77,24 @@ public static class InstallerBuildPipeline
             throw new InvalidOperationException(DiagnosticFormatter.Format(errors, manifestPath, yaml));
         BuildLog.Info("Manifest schema and semantic validation passed.");
 
+        if (manifest.Build.Macos?.AppBundle is { } appBundle)
+        {
+            ct.ThrowIfCancellationRequested();
+            var target = manifest.Build.Targets.Single();
+            var source = Path.GetFullPath(Path.Combine(baseDirectory, appBundle));
+            if (!IsWithinDirectory(baseDirectory, source))
+                throw new InvalidOperationException($"App bundle path escapes the build base: {appBundle}");
+            if (!Directory.Exists(source))
+                throw new DirectoryNotFoundException($"App bundle directory not found: {source}");
+            var outputDirectory = Path.GetFullPath(Path.Combine(baseDirectory, manifest.Build.OutputDir));
+            Directory.CreateDirectory(outputDirectory);
+            var dmgPath = createDmg(source, Path.Combine(outputDirectory, ResolveOutputName(manifest, target, ".dmg")), manifest.Metadata.Name);
+            if (manifest.Build.Signing?.Macos is { } signing)
+                await InstallerSigner.SignMacOsDmgAsync(dmgPath, signing, ct, signingRunner);
+            return new BuildOutputManifest(manifest.Metadata.Name, manifest.Metadata.Version,
+                [new BuildArtifact(target, RidMapping.ToDotNetRid(target), "dmg", dmgPath, new FileInfo(dmgPath).Length)]);
+        }
+
         BuildLog.Info("Collecting files from manifest entries…");
         var baseFiles = new List<(string EntryName, string FullPath)>();
         var featureIndex = manifest.Features is { Count: > 0 } ? new PayloadFeatureIndex() : null;
@@ -265,7 +283,7 @@ public static class InstallerBuildPipeline
                     if (manifest.Build.Signing?.Macos is { } macOsDmgSigning)
                     {
                         BuildLog.Info("Signing macOS DMG…");
-                        await InstallerSigner.SignMacOsDmgAsync(dmgPath, macOsDmgSigning, ct);
+                        await InstallerSigner.SignMacOsDmgAsync(dmgPath, macOsDmgSigning, ct, signingRunner);
                         BuildLog.Info("Signed macOS DMG.");
                     }
                     var dmgSize = new FileInfo(dmgPath).Length;
@@ -291,7 +309,11 @@ public static class InstallerBuildPipeline
     internal static string SerializeRuntimeManifest(InstallManifest manifest)
     {
         var signing = manifest.Build.Signing;
+        var macos = manifest.Build.Macos;
+        var appBundle = macos?.AppBundle;
         manifest.Build.Signing = null;
+        if (macos is not null)
+            macos.AppBundle = null;
         try
         {
             return JsonSerializer.Serialize(manifest, InstallJsonContext.Default.InstallManifest);
@@ -299,6 +321,8 @@ public static class InstallerBuildPipeline
         finally
         {
             manifest.Build.Signing = signing;
+            if (macos is not null)
+                macos.AppBundle = appBundle;
         }
     }
 
@@ -491,5 +515,19 @@ public static class InstallerBuildPipeline
     {
         var safeName = string.Join("_", name.Split(Path.GetInvalidFileNameChars(), StringSplitOptions.RemoveEmptyEntries)).Trim();
         return string.IsNullOrEmpty(safeName) ? "setup" : safeName;
+    }
+
+    private static bool IsWithinDirectory(string directory, string path)
+    {
+        var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        var root = Path.GetFullPath(directory)
+            .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
+            + Path.DirectorySeparatorChar;
+        var full = Path.GetFullPath(path);
+        return full.StartsWith(root, comparison)
+            || string.Equals(
+                full.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar),
+                root.TrimEnd(Path.DirectorySeparatorChar),
+                comparison);
     }
 }

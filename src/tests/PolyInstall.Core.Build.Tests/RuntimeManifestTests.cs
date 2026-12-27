@@ -30,4 +30,24 @@ public class RuntimeManifestTests
         build.GetProperty("installer_target").GetString().Must().Be("windows-x64");
         ReferenceEquals(signing, manifest.Build.Signing).Must().BeTrue();
     }
+
+    [Fact]
+    public void SerializeRuntimeManifest_ShouldOmitAppBundle_WhenBuildSettingsContainDirectDmgPath()
+    {
+        var macos = new MacOsBuildOptions { Package = "dmg", AppBundle = "Release/MyApp.app" };
+        var manifest = new InstallManifest
+        {
+            Build = new BuildConfiguration
+            {
+                Macos = macos,
+                InstallerTarget = "osx-arm64",
+            },
+        };
+
+        using var json = JsonDocument.Parse(InstallerBuildPipeline.SerializeRuntimeManifest(manifest));
+        var build = json.RootElement.GetProperty("build");
+
+        build.GetProperty("macos").TryGetProperty("app_bundle", out _).Must().BeFalse();
+        macos.AppBundle.Must().Be("Release/MyApp.app");
+    }
 }

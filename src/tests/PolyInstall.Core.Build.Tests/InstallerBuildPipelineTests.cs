@@ -66,6 +66,73 @@ public sealed class InstallerBuildPipelineTests : IDisposable
         Directory.GetFiles(Path.Combine(root.FullName, "dist"), "*.dmg").Length.Must().Be(2);
     }
 
+    [Fact]
+    public async Task RunAsync_ShouldPackagePrebuiltApp_WhenDirectDmgRequested()
+    {
+        var manifestPath = Path.Combine(root.FullName, "polyinstall.yaml");
+        File.WriteAllText(manifestPath, """
+            metadata:
+              name: Launch
+              version: 1.2.3
+              publisher: Example
+            build:
+              targets: [osx-arm64]
+              output_name: "{name}-{version}-{target}"
+              macos:
+                package: dmg
+                app_bundle: Launch.app
+            """);
+        var app = Directory.CreateDirectory(Path.Combine(root.FullName, "Launch.app"));
+        var report = await InstallerBuildPipeline.RunAsync(manifestPath, root.FullName, null,
+            CancellationToken.None, new MacOsSigningRunner(false, false), (source, output, volume) =>
+            {
+                source.Must().Be(app.FullName);
+                volume.Must().Be("Launch");
+                File.WriteAllText(output, "image");
+                return output;
+            });
+        var artifact = report.Artifacts.Single();
+        artifact.Type.Must().Be("dmg");
+        Path.GetFileName(artifact.Path).Must().Be("Launch-1.2.3-osx-arm64.dmg");
+    }
+
+    [Fact]
+    public async Task RunAsync_ShouldSignAndNotariseDirectDmg_WhenMacOsSigningIsConfigured()
+    {
+        var manifestPath = Path.Combine(root.FullName, "polyinstall.yaml");
+        File.WriteAllText(manifestPath, """
+            metadata:
+              name: Launch
+              version: 1.2.3
+              publisher: Example
+            build:
+              targets: [osx-arm64]
+              output_name: "{name}-{version}-{target}"
+              macos:
+                package: dmg
+                app_bundle: Launch.app
+              signing:
+                macos:
+                  identity: "Developer ID Application: Example"
+                  timestamp: false
+                  notarization_profile: polyinstall-notary
+            """);
+        Directory.CreateDirectory(Path.Combine(root.FullName, "Launch.app"));
+        var runner = new RecordingDmgSigningRunner();
+        var report = await InstallerBuildPipeline.RunAsync(manifestPath, root.FullName, null,
+            CancellationToken.None, runner, (_, output, _) =>
+            {
+                File.WriteAllText(output, "image");
+                return output;
+            });
+
+        report.Artifacts.Single().Type.Must().Be("dmg");
+        runner.Descriptions.SequenceEqual(
+            ["Signing macOS DMG", "Notarizing macOS DMG", "Stapling macOS notarization ticket"]).Must().BeTrue();
+        runner.DmgPaths.Must().HaveCount(3);
+        runner.DmgPaths.All(path => path.EndsWith("Launch-1.2.3-osx-arm64.dmg", StringComparison.Ordinal)).Must().BeTrue();
+    }
+
     [Theory]
     [InlineData("missing-payload", "No files matched")]
     [InlineData("missing-stub", "Stub binary not found")]
@@ -150,6 +217,19 @@ public sealed class InstallerBuildPipelineTests : IDisposable
         runner.Commands.SequenceEqual(["--remove-signature", "--force", "--verify"]).Must().BeTrue();
         Directory.Exists(runner.StagingDirectory).Must().BeFalse();
         File.ReadAllBytes(stubPath).SequenceEqual(stub).Must().BeTrue();
+    }
+
+    private sealed class RecordingDmgSigningRunner : ISigningProcessRunner
+    {
+        public List<string> Descriptions { get; } = [];
+        public List<string> DmgPaths { get; } = [];
+
+        public Task RunAsync(SigningCommand command, CancellationToken ct)
+        {
+            Descriptions.Add(command.Description);
+            DmgPaths.Add(command.Arguments.Single(argument => argument.EndsWith(".dmg", StringComparison.Ordinal)));
+            return Task.CompletedTask;
+        }
     }
 
     private sealed class MacOsSigningRunner(bool usesJit, bool failsVerification) : ISigningProcessRunner
