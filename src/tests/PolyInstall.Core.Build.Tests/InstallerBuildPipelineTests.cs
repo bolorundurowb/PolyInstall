@@ -134,6 +134,108 @@ public sealed class InstallerBuildPipelineTests : IDisposable
     }
 
     [Theory]
+    [InlineData("only")]
+    [InlineData("alongside")]
+    public async Task RunAsync_ShouldPackagePortablePublishDirectory_WhenRequested(string mode)
+    {
+        var manifestPath = WriteManifest();
+        var yaml = File.ReadAllText(manifestPath).ReplaceLineEndings("\n")
+            .Replace("targets: [windows-x64, linux-x64]", "targets: [windows-x64]", StringComparison.Ordinal)
+            .Replace("  windows:", $"  portable_zip:\n    source_dir: publish\n    mode: {mode}\n  windows:", StringComparison.Ordinal);
+        var publish = Directory.CreateDirectory(Path.Combine(root.FullName, "publish"));
+        var runtime = Directory.CreateDirectory(Path.Combine(publish.FullName, "runtime"));
+        File.WriteAllText(Path.Combine(publish.FullName, "Sample.exe"), "executable");
+        File.WriteAllText(Path.Combine(runtime.FullName, "library.dll"), "runtime");
+        if (mode == "alongside")
+        {
+            WriteStub("win-x64", "PolyInstall.Runtime.Silent.exe");
+            File.WriteAllText(Path.Combine(root.FullName, "stubs", "win-x64", "PolyInstall.Uninstall.exe"), "uninstaller");
+        }
+        else
+            yaml = yaml[..yaml.IndexOf("files:", StringComparison.Ordinal)];
+
+        File.WriteAllText(manifestPath, yaml);
+        var report = await InstallerBuildPipeline.RunAsync(manifestPath, root.FullName, null, CancellationToken.None);
+        report.Artifacts.Count.Must().Be(mode == "only" ? 1 : 2);
+        var artifact = report.Artifacts.Single(a => a.Type == "portable-zip");
+        Path.GetFileName(artifact.Path).Must().Be("Sample-1.2.3-windows-x64-portable.zip");
+        artifact.Size.Must().Be(new FileInfo(artifact.Path).Length);
+        var extracted = Path.Combine(root.FullName, "extracted");
+        ZipFile.ExtractToDirectory(artifact.Path, extracted);
+        File.ReadAllText(Path.Combine(extracted, "Sample.exe")).Must().Be("executable");
+        File.ReadAllText(Path.Combine(extracted, "runtime", "library.dll")).Must().Be("runtime");
+    }
+
+    [Fact]
+    public async Task RunAsync_ShouldPackagePortableZipPerTarget_WhenSourceDirContainsTargetPlaceholder()
+    {
+        var manifestPath = WriteManifest();
+        var yaml = File.ReadAllText(manifestPath).ReplaceLineEndings("\n")
+            .Replace("  windows:", "  portable_zip:\n    source_dir: publish/{target}\n    mode: only\n  windows:", StringComparison.Ordinal);
+        yaml = yaml[..yaml.IndexOf("files:", StringComparison.Ordinal)];
+        foreach (var target in new[] { "windows-x64", "linux-x64" })
+        {
+            var publish = Directory.CreateDirectory(Path.Combine(root.FullName, "publish", target));
+            File.WriteAllText(Path.Combine(publish.FullName, "Sample.bin"), target);
+        }
+
+        File.WriteAllText(manifestPath, yaml);
+        var report = await InstallerBuildPipeline.RunAsync(manifestPath, root.FullName, null, CancellationToken.None);
+        report.Artifacts.Count.Must().Be(2);
+        foreach (var artifact in report.Artifacts)
+        {
+            artifact.Type.Must().Be("portable-zip");
+            Path.GetFileName(artifact.Path).Must().Be($"Sample-1.2.3-{artifact.Target}-portable.zip");
+            var extracted = Path.Combine(root.FullName, "extracted-" + artifact.Target);
+            ZipFile.ExtractToDirectory(artifact.Path, extracted);
+            File.ReadAllText(Path.Combine(extracted, "Sample.bin")).Must().Be(artifact.Target);
+        }
+    }
+
+    [Fact]
+    public async Task RunAsync_ShouldHonourOutputName_WhenPackagingPortableZip()
+    {
+        var manifestPath = WriteManifest();
+        var yaml = File.ReadAllText(manifestPath).ReplaceLineEndings("\n")
+            .Replace("targets: [windows-x64, linux-x64]", "targets: [windows-x64]", StringComparison.Ordinal)
+            .Replace("output_name: \"{name}-{version}-{target}\"", "output_name: \"{name}-custom-{target}\"", StringComparison.Ordinal)
+            .Replace("  windows:", "  portable_zip:\n    source_dir: publish\n    mode: only\n  windows:", StringComparison.Ordinal);
+        yaml = yaml[..yaml.IndexOf("files:", StringComparison.Ordinal)];
+        var publish = Directory.CreateDirectory(Path.Combine(root.FullName, "publish"));
+        File.WriteAllText(Path.Combine(publish.FullName, "Sample.exe"), "executable");
+        File.WriteAllText(manifestPath, yaml);
+
+        var report = await InstallerBuildPipeline.RunAsync(manifestPath, root.FullName, null, CancellationToken.None);
+        Path.GetFileName(report.Artifacts.Single().Path).Must().Be("Sample-custom-windows-x64-portable.zip");
+    }
+
+    [Fact]
+    public async Task RunAsync_ShouldRemovePartialPortableZips_WhenALaterTargetFails()
+    {
+        var manifestPath = WriteManifest();
+        var yaml = File.ReadAllText(manifestPath).ReplaceLineEndings("\n")
+            .Replace("targets: [windows-x64, linux-x64]", "targets: [windows-x64, osx-arm64]", StringComparison.Ordinal)
+            .Replace("  windows:", "  portable_zip:\n    source_dir: publish/{target}\n    mode: only\n  windows:", StringComparison.Ordinal);
+        yaml = yaml[..yaml.IndexOf("files:", StringComparison.Ordinal)];
+        var windows = Directory.CreateDirectory(Path.Combine(root.FullName, "publish", "windows-x64"));
+        File.WriteAllText(Path.Combine(windows.FullName, "Sample.exe"), "win");
+        Directory.CreateDirectory(Path.Combine(root.FullName, "publish", "osx-arm64", "Sample.app"));
+        File.WriteAllText(manifestPath, yaml);
+
+        var build = () => InstallerBuildPipeline.RunAsync(manifestPath, root.FullName, null, CancellationToken.None);
+        if (OperatingSystem.IsMacOS())
+        {
+            var report = await build();
+            report.Artifacts.Count.Must().Be(2);
+        }
+        else
+        {
+            await build.ThrowsAsync<InvalidOperationException>();
+            File.Exists(Path.Combine(root.FullName, "dist", "Sample-1.2.3-windows-x64-portable.zip")).Must().BeFalse();
+        }
+    }
+
+    [Theory]
     [InlineData("missing-payload", "No files matched")]
     [InlineData("missing-stub", "Stub binary not found")]
     [InlineData("sidecar", "multi-file publish")]

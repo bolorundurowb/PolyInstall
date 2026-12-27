@@ -124,6 +124,12 @@ For more configuration options, see the [complete sample manifest](examples/poly
 AppImage packaging requires a Linux build host with `mksquashfs`. DMG packaging requires macOS with `hdiutil`.
 Windows and macOS installers also support optional code signing, with notarization available for macOS DMGs.
 
+Set `build.portable_zip.source_dir` to a publish directory relative to the build base. Use `mode: alongside`
+(the default) to emit both an installer and a ZIP, or `mode: only` to produce the ZIP without installer files or
+stubs. With multiple targets, include `{target}` in the source directory. For macOS targets, build on macOS and
+point the source directory at the signed `.app` bundle, or at a directory that contains exactly one `.app`.
+Each ZIP is versioned and listed as `portable-zip` in the build output metadata.
+
 On a macOS build host, set `build.macos.package: dmg` and `build.macos.app_bundle: Release/MyApp.app` with one
 macOS target to package a pre-built app directly. The image preserves the app bundle and includes an Applications
 shortcut. Installer payload files and stubs are optional in this mode. Existing DMG signing and notarisation
@@ -178,3 +184,4 @@ in your target environments before distributing them.
 ## Licence
 
 See [LICENSE](LICENSE). Third-party notices are available in [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt).
+
