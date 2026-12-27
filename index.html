@@ -866,13 +866,14 @@ files:
 
           <div class="callout">
             <strong>Choose your distribution format</strong>
-            Build Windows EXE installers, self-extracting Linux and macOS executables, or optionally package AppImages
-            on Linux and DMGs on macOS. See <a href="#prerequisites">prerequisites</a> for packaging tools
-            and <a href="#advanced">advanced usage</a> for signing and customisation.
+            Build Windows EXE installers, self-extracting Linux and macOS executables, optional AppImages
+            on Linux, DMGs on macOS, or portable ZIPs from a publish directory. A pre-built macOS
+            <code>.app</code> can also be packaged directly into a DMG. See <a href="#prerequisites">prerequisites</a>
+            for packaging tools and <a href="#advanced">advanced usage</a> for signing and customisation.
           </div>
 
           <p>
-            This guide covers PolyInstall <code>3.1.0</code>. See the <a href="#release-notes">release notes</a> for
+            This guide covers PolyInstall <code>3.2.0</code>. See the <a href="#release-notes">release notes</a> for
             changes and the <a href="https://github.com/bolorundurowb/PolyInstall/blob/master/ARCHITECTURE.md">architecture
             guide</a> for details of how PolyInstall works.
           </p>
@@ -902,8 +903,9 @@ files:
             <li>
               <strong>Build hosts and target systems.</strong> InstallShield and NSIS target Windows installations.
               NSIS can also compile Windows installers on POSIX hosts. PolyInstall can cross-build raw installers
-              with the corresponding stubs, but AppImage packaging needs Linux with <code>mksquashfs</code> and
-              DMG packaging needs macOS with <code>hdiutil</code>. On Linux and macOS, users uninstall with the
+              with the corresponding stubs, but AppImage packaging needs Linux with <code>mksquashfs</code>,
+              DMG packaging needs macOS with <code>hdiutil</code>, and a macOS portable ZIP also needs a macOS
+              host. On Linux and macOS, users uninstall with the
               original installer. Windows can register an uninstaller in Add/Remove Programs.
               <a href="#prerequisites">PolyInstall prerequisites</a> · <a href="#lifecycle">Install lifecycle</a>
             </li>
@@ -928,6 +930,7 @@ files:
                 <li>The included host RID stubs, a downloaded <code>stubs-&lt;rid&gt;</code> archive, or a custom <code>stubs/</code> directory.</li>
                 <li><code>mksquashfs</code> from <code>squashfs-tools</code> on a Linux host for AppImage output.</li>
                 <li><code>hdiutil</code> on a macOS host for DMG output.</li>
+                <li>A macOS host when packaging a portable ZIP for an <code>osx-*</code> target.</li>
                 <li>On Linux build hosts that convert an SVG <code>ui.logo_path</code>: <code>libfontconfig</code> and <code>libfreetype</code> (present on most desktop distributions and GitHub's Ubuntu runners, often missing in slim containers).</li>
               </ul>
             </div>
@@ -1187,14 +1190,15 @@ Start-Process .\dist\HelloPoly-windows-x64.exe -ArgumentList '--silent' -Wait</c
               <h3>Multi-platform targets</h3>
               <p>
                 A single manifest can build installers for Windows, Linux, and macOS. Platform options let you enable
-                Add/Remove Programs registration, AppImage packaging, or DMG creation where the host supports it.
+                Add/Remove Programs registration, AppImage packaging, DMG creation, or portable ZIP output
+                where the host supports it.
               </p>
             </div>
             <div class="feature-item">
               <h3>Wizard UI and branding</h3>
               <p>
                 Configure the wizard sequence, select <code>light</code>, <code>dark</code>, or <code>system</code>
-                theme mode, and provide a logo path resolved from the extracted payload at install time. Raster logos
+                theme mode, and override the packaged application logo with <code>ui.logo_path</code>. When no branding is available, the header image is hidden. Raster logos
                 (PNG, JPEG, and so on) are used as-is; SVG logos are converted to PNG when you build.
               </p>
             </div>
@@ -1551,7 +1555,17 @@ tasks:
               <h3>macOS DMG</h3>
               <p>
                 Set <code>build.macos.package: dmg</code>. DMG creation requires macOS because PolyInstall invokes
-                <code>hdiutil</code>.
+                <code>hdiutil</code>. To package a pre-built app directly, also set
+                <code>build.macos.app_bundle</code> to a relative <code>.app</code> directory and use one macOS target.
+                That mode skips the installer stub and payload.
+              </p>
+            </div>
+            <div class="card">
+              <h3>Portable ZIP</h3>
+              <p>
+                Set <code>build.portable_zip</code> to emit a versioned ZIP from a publish directory.
+                Use <code>mode: alongside</code> or <code>mode: only</code>. macOS portable ZIPs require a macOS host
+                and a <code>.app</code> bundle.
               </p>
             </div>
           </div>
@@ -1632,7 +1646,13 @@ tasks:
                 <td><code>build.macos.package: dmg</code></td>
                 <td><code>osx-x64</code> or <code>osx-arm64</code> targets on macOS.</td>
                 <td>Windows/Linux hosts for DMG creation.</td>
-                <td>Requires <code>hdiutil</code>. DMG signing/notarisation happens after packaging.</td>
+                <td>Requires <code>hdiutil</code>. DMG signing/notarisation happens after packaging. Optional <code>build.macos.app_bundle</code> packages a pre-built <code>.app</code> directly.</td>
+              </tr>
+              <tr>
+                <td><code>build.portable_zip</code></td>
+                <td>Any supported target. macOS portable ZIPs require a macOS build host.</td>
+                <td>macOS portable ZIP creation on Windows or Linux hosts.</td>
+                <td><code>source_dir</code> is required. With multiple targets, include <code>{target}</code>. For macOS, point at the <code>.app</code> or a directory that contains exactly one <code>.app</code>.</td>
               </tr>
               <tr>
                 <td><code>add_to_path</code> task</td>
@@ -1732,7 +1752,7 @@ polyinstall build &lt;manifest.yaml&gt; [--base &lt;dir&gt;] [--stubs &lt;dir&gt
 
           <p style="margin-top: 1rem;">
             The JSON summary lists every artifact produced, with <code>type</code> set to <code>installer</code>,
-            <code>appimage</code>, or <code>dmg</code> and <code>size</code> in bytes. It never contains signing
+            <code>appimage</code>, <code>dmg</code>, or <code>portable-zip</code> and <code>size</code> in bytes. It never contains signing
             credentials.
           </p>
           <pre><code class="language-json">{
@@ -2005,6 +2025,8 @@ $p.ExitCode</code></pre>
             On Windows with <code>register_arp: true</code>, users uninstall from Settings › Apps or Control Panel, or you
             can run <code>Uninstall.exe</code> from the install root yourself. The installer itself does not accept
             <code>--uninstall</code>.
+            Interactive uninstall asks whether to remove the named product, with No selected by default.
+            Quiet uninstall (<code>--quiet</code>) skips the confirmation.
           </p>
           <p>
             The uninstaller removes recorded payload and installer files. It preserves other files and removes the
@@ -2085,7 +2107,7 @@ $p.ExitCode</code></pre>
             <strong>Choose a runner that matches the output you need</strong>
             The release CLI archive includes the stub for its own RID. A Linux runner is the easiest path for
             <code>linux-x64</code> output and AppImage packaging, a Windows runner for <code>windows-x64</code>, and a
-            macOS ARM64 runner for <code>osx-arm64</code> and DMG packaging. Cross-target raw installer builds are
+            macOS ARM64 runner for <code>osx-arm64</code>, DMG packaging, and macOS portable ZIPs. Cross-target raw installer builds are
             possible when you also provide the matching <code>stubs-&lt;rid&gt;</code> archive or custom stubs directory.
           </div>
 
@@ -2448,7 +2470,7 @@ jobs:
               <tr>
                 <td><code>build.output_name</code></td>
                 <td>string or null</td>
-                <td>Optional output filename template for the installer binary. Supports <code>{name}</code>, <code>{version}</code>, and <code>{target}</code>; defaults to <code>{name}-{target}</code>. Characters that are invalid in file names are replaced. AppImage and DMG files are always named <code>&lt;name&gt;-&lt;target&gt;</code>.</td>
+                <td>Optional output filename template for the installer binary. Supports <code>{name}</code>, <code>{version}</code>, and <code>{target}</code>; defaults to <code>{name}-{target}</code>. Characters that are invalid in file names are replaced. AppImage and DMG files are always named <code>&lt;name&gt;-&lt;target&gt;</code>. Portable ZIPs use the template when set, then append <code>-portable.zip</code>; otherwise they are named <code>&lt;name&gt;-&lt;version&gt;-&lt;target&gt;-portable.zip</code>.</td>
                 <td>Use it when your release pipeline needs predictable names such as <code>{name}-{version}-{target}</code>.</td>
               </tr>
               <tr>
@@ -2491,7 +2513,13 @@ jobs:
                 <td><code>build.macos</code></td>
                 <td>object or null</td>
                 <td>macOS-specific packaging options.</td>
-                <td>Use it when you want a DMG in addition to the raw macOS installer.</td>
+                <td>Use it when you want a DMG in addition to the raw macOS installer, or a direct DMG from <code>app_bundle</code>.</td>
+              </tr>
+              <tr>
+                <td><code>build.portable_zip</code></td>
+                <td>object or null</td>
+                <td>Optional portable ZIP output from a publish directory. <code>mode</code> is <code>alongside</code> (default) or <code>only</code>.</td>
+                <td>Use it when a release also needs an installation-free ZIP. ZIP-only builds do not need installer files or stubs.</td>
               </tr>
               <tr>
                 <td><code>build.signing</code></td>
@@ -2533,9 +2561,24 @@ jobs:
               <h3>macOS options</h3>
               <p>
                 <code>package: none</code> creates the raw macOS installer binary. <code>package: dmg</code> also creates
-                a compressed DMG beside it.
+                a compressed DMG beside it. Set <code>app_bundle</code> to package a pre-built <code>.app</code> directly
+                into a DMG with one macOS target. The DMG preserves the app bundle and includes an Applications shortcut.
+                Installer files and stubs are optional. Existing DMG signing and notarisation settings apply.
               </p>
               <p>DMG output must run on macOS because PolyInstall invokes <code>hdiutil</code>.</p>
+            </div>
+            <div class="card">
+              <h3>Portable ZIP</h3>
+              <p>
+                Set <code>build.portable_zip.source_dir</code> to a publish directory relative to the build base.
+                <code>mode: alongside</code> emits a ZIP with the installer; <code>mode: only</code> produces the ZIP
+                without installer files or stubs. With multiple targets, include <code>{target}</code> in
+                <code>source_dir</code>.
+              </p>
+              <p>
+                macOS portable ZIPs must be built on macOS. Point <code>source_dir</code> at the signed <code>.app</code>,
+                or at a directory that contains exactly one <code>.app</code>.
+              </p>
             </div>
           </div>
 
@@ -2602,7 +2645,7 @@ jobs:
               <tr>
                 <td><code>ui.logo_path</code></td>
                 <td>string or null</td>
-                <td>Optional path to a logo shown in the wizard header. Raster images (PNG, JPEG, and so on) are used as-is. An SVG is rendered to a PNG at its intrinsic size when you build, added to the payload beside the SVG, and <code>logo_path</code> is rewritten to point at it.</td>
+                <td>Optional path to a logo that overrides the packaged application branding shown in the wizard header. Raster images (PNG, JPEG, and so on) are used as-is. An SVG is rendered to a PNG at its intrinsic size when you build, added to the payload beside the SVG, and <code>logo_path</code> is rewritten to point at it.</td>
                 <td>Include the logo in your payload through <a href="#schema-files"><code>files</code></a> (an SVG may also sit under <code>--base</code>). Give SVGs an explicit <code>width</code>/<code>height</code> or <code>viewBox</code>, and do not ship a PNG with the same name beside the SVG.</td>
               </tr>
               <tr>
@@ -2628,6 +2671,12 @@ jobs:
             <code>destination</code> and <code>progress</code> (<code>PI142</code>, <code>PI143</code>). Silent installs
             still read the <code>destination</code> step's <code>default_path</code> and honour an <code>eula</code>
             step by requiring <code>--accept-eula</code>.
+          </p>
+          <p>
+            Interactive licence steps require an explicit <strong>I accept</strong> action. The wizard shows the current step,
+            labels forward actions for the task, and hides unavailable actions. The destination step rejects an empty folder path.
+            If installation fails, Close remains available and Back is available when no files have been written.
+            Successful installation opens the finish page. Enter and Escape activate the default and cancel actions.
           </p>
           <table>
             <thead>
@@ -3188,8 +3237,10 @@ files:
               <tr><td><code>PI101</code>, <code>PI102</code></td><td>metadata</td><td><code>metadata.name</code> or <code>metadata.version</code> is empty.</td></tr>
               <tr><td><code>PI103</code>, <code>PI104</code></td><td>build</td><td><code>build.targets</code> is empty or contains an unknown target token.</td></tr>
               <tr><td><code>PI105</code></td><td>build</td><td><code>build.compression</code> is not <code>brotli</code> or <code>gzip</code>.</td></tr>
-              <tr><td><code>PI106</code>–<code>PI109</code></td><td>files</td><td><code>files</code> is empty; a <code>source_dir</code> is absolute or contains <code>..</code>; or an entry has no <code>include</code> patterns.</td></tr>
+              <tr><td><code>PI106</code>–<code>PI109</code></td><td>files</td><td><code>files</code> is empty; a <code>source_dir</code> is absolute or contains <code>..</code>; or an entry has no <code>include</code> patterns. Empty <code>files</code> is allowed for a direct macOS <code>app_bundle</code> DMG or <code>portable_zip.mode: only</code>.</td></tr>
               <tr><td><code>PI110</code>–<code>PI113</code></td><td>features</td><td>A feature id is empty or duplicated; a <code>features</code> reference names an unknown id; or features are referenced but none are declared.</td></tr>
+              <tr><td><code>PI114</code></td><td>build</td><td><code>build.macos.app_bundle</code> is not a relative <code>.app</code> directory, <code>package</code> is not <code>dmg</code>, or the manifest does not use exactly one macOS target.</td></tr>
+              <tr><td><code>PI115</code>–<code>PI117</code></td><td>build</td><td><code>build.portable_zip.mode</code> is not <code>alongside</code> or <code>only</code>; <code>source_dir</code> is missing or not a relative path inside the build base; or multiple targets omit <code>{target}</code> from <code>source_dir</code>.</td></tr>
               <tr><td><code>PI120</code></td><td>signing</td><td><code>build.signing.linux</code> is not supported.</td></tr>
               <tr><td><code>PI121</code>–<code>PI127</code></td><td>signing (Windows)</td><td>No Windows target; plaintext <code>certificate_password</code>; zero or several identity sources; invalid <code>store_location</code>; invalid file or timestamp digest algorithm.</td></tr>
               <tr><td><code>PI128</code>–<code>PI130</code></td><td>signing (macOS)</td><td>No macOS target; missing <code>identity</code>; <code>notarization_profile</code> without <code>build.macos.package: dmg</code>.</td></tr>
@@ -3334,10 +3385,11 @@ files:
             </details>
 
             <details>
-              <summary>AppImage or DMG output is missing.</summary>
+              <summary>AppImage, DMG, or portable ZIP output is missing.</summary>
               <p>
                 AppImage output requires a Linux host with <code>mksquashfs</code>. DMG output requires macOS with
-                <code>hdiutil</code>. Cross-building the raw installer binary is separate from host-native packaging.
+                <code>hdiutil</code>. A macOS portable ZIP also requires a macOS host and a <code>.app</code> bundle.
+                Cross-building the raw installer binary is separate from host-native packaging.
               </p>
             </details>
 
@@ -3401,6 +3453,18 @@ files:
           </p>
 
           <div class="grid">
+            <div class="card">
+              <h3><a href="https://github.com/bolorundurowb/PolyInstall/releases/tag/v3.2.0">v3.2.0</a></h3>
+              <ul>
+                <li>Build versioned portable ZIPs alongside installers or on their own with <code>build.portable_zip</code>.</li>
+                <li>Package pre-built macOS app bundles directly into a DMG with <code>build.macos.app_bundle</code>, including an Applications shortcut.</li>
+                <li>Improve macOS signing for installers containing appended payloads.</li>
+                <li>Show the current wizard step, product branding and clearer action labels, with explicit licence acceptance and improved destination validation.</li>
+                <li>Recover from installation errors and open the finish page after successful installation.</li>
+                <li>Use product-specific Windows uninstall confirmation with No as the default response; quiet uninstall skips the prompt.</li>
+                <li>Both new packaging options are optional, and existing manifests continue to work.</li>
+              </ul>
+            </div>
             <div class="card">
               <h3>v3.1.0</h3>
               <ul>
