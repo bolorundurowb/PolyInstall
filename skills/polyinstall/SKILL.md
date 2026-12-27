@@ -81,7 +81,7 @@ Each build target uses the collected payload. If application binaries differ by 
 
 - Windows produces an EXE. With `build.windows.register_arp: true` (default), the matching Windows uninstall stub is required.
 - Linux supports raw installers or `build.linux.package: appimage` (Linux host with `mksquashfs`).
-- macOS supports raw installers or `build.macos.package: dmg` (macOS host with `hdiutil`).
+- macOS supports raw installers or `build.macos.package: dmg` (macOS host with `hdiutil`). Set `build.macos.app_bundle` to a relative `.app` directory to package that pre-built app directly into a DMG with one macOS target.
 - Signing is configured under `build.signing`. Follow the documentation for the platform signing tools and inputs. Use environment variables for credentials and secret paths. macOS notarisation requires DMG packaging.
 - `ui.mode: wizard` uses the graphical stub; `ui.mode: silent` uses the smaller UI-less stub.
 - `features` declares optional components. Reference their IDs from files, tasks, associations or services as supported. Entries without feature IDs are core.

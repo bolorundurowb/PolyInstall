@@ -20,6 +20,7 @@ build:
   # linux:
   #   package: appimage   # requires Linux host + mksquashfs (squashfs-tools)
   # macos:
+  #   # app_bundle: Release/MyApp.app  # Direct DMG; use one macOS target.
   #   package: dmg        # requires macOS host + hdiutil
   # Optional: omit build.signing to produce unsigned installers. Signing settings stay on the build host.
   # signing:
