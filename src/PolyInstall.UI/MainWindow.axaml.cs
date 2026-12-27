@@ -4,7 +4,6 @@ using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
-using Avalonia.Platform;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using PolyInstall.Hosting;
@@ -16,7 +15,6 @@ namespace PolyInstall.UI;
 
 public partial class MainWindow : Window
 {
-    private const string DefaultBrandLogoPngAvares = "avares://PolyInstall.UI/Assets/polyinstall-icon.png";
     private int _stepIndex;
     private bool _eulaAccepted;
     private bool _eulaLoaded;
@@ -62,9 +60,8 @@ public partial class MainWindow : Window
 
     private void TrySetBrandingImage()
     {
-        var manifestPath = InstallBootstrap.Manifest.Ui.LogoPath?.Trim();
-        var logo = TryLoadBitmapFromManifestPath(manifestPath)
-                   ?? TryLoadBitmapFromAvares(DefaultBrandLogoPngAvares);
+        var resolved = WizardBranding.ResolveLogoFile(InstallBootstrap.Manifest, InstallBootstrap.ExtractRoot);
+        var logo = TryLoadBitmapFromManifestPath(resolved);
         if (logo is null)
         {
             BrandLogoImage.IsVisible = false;
@@ -89,19 +86,6 @@ public partial class MainWindow : Window
                 return null;
             // SVG logos are rasterised to PNG at build time; an SVG path here fails to decode and the logo is hidden.
             return TryLoadBitmapFromFile(full);
-        }
-        catch
-        {
-            return null;
-        }
-    }
-
-    private static Bitmap? TryLoadBitmapFromAvares(string avaresPath)
-    {
-        try
-        {
-            using var stream = AssetLoader.Open(new Uri(avaresPath));
-            return CreateBitmapCopy(stream);
         }
         catch
         {

@@ -137,6 +137,8 @@ settings apply.
 
 Use a graphical wizard for interactive desktop installation, or set `ui.mode: silent` to produce a smaller installer
 without a graphical interface. Wizard installers also accept `--silent` for unattended deployment.
+The wizard header prefers the packaged application's logo. Set `ui.logo_path` to override that choice. When no
+product branding is available, the header image is hidden.
 Welcome, destination, and progress pages wrap long paths. The progress status line and log stay free of internal
 payload paths such as `.polyinstall/tools`.
 A licence step requires an explicit accept action before setup continues. Silent installs still use `--accept-eula`.

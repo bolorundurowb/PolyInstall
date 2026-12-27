@@ -6,6 +6,7 @@ using Assert = Xunit.Assert;
 
 namespace PolyInstall.Core.Tests;
 
+[Collection("Sequential")]
 public class SilentInstallRunnerTests
 {
     [Fact]

@@ -44,6 +44,9 @@ ui:
   # Optional branding image shown in installer top-left.
   # Raster files (PNG, JPEG, ...) are used as-is; SVG logos are converted to PNG at build time.
   # The path is resolved from the extracted payload at install time.
+  # When logo_path is omitted, setup looks for a product icon from shortcuts, desktop entries,
+  # file associations, or a well-known payload file such as logo.png. The PolyInstall icon is
+  # not shown in the header when no product branding is available.
   # logo_path: "branding/logo.svg"
   wizard_steps:
     - type: welcome
