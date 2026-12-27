@@ -77,6 +77,36 @@ public static class InstallerBuildPipeline
             throw new InvalidOperationException(DiagnosticFormatter.Format(errors, manifestPath, yaml));
         BuildLog.Info("Manifest schema and semantic validation passed.");
 
+        var portableArtifacts = new List<BuildArtifact>();
+        if (manifest.Build.PortableZip is { } portable)
+        {
+            try
+            {
+                foreach (var target in manifest.Build.Targets)
+                {
+                    ct.ThrowIfCancellationRequested();
+                    var source = Path.GetFullPath(Path.Combine(baseDirectory,
+                        portable.SourceDir.Replace("{target}", target, StringComparison.Ordinal)));
+                    if (!IsWithinDirectory(baseDirectory, source))
+                        throw new InvalidOperationException($"Portable ZIP source path escapes the build base: {portable.SourceDir}");
+                    var outputDirectory = Path.GetFullPath(Path.Combine(baseDirectory, manifest.Build.OutputDir));
+                    var destination = Path.Combine(outputDirectory, ResolvePortableZipName(manifest, target));
+                    await PortableZipPackager.CreateAsync(source, destination, target, ct);
+                    portableArtifacts.Add(new BuildArtifact(target, RidMapping.ToDotNetRid(target),
+                        "portable-zip", destination, new FileInfo(destination).Length));
+                }
+            }
+            catch
+            {
+                foreach (var artifact in portableArtifacts)
+                    TryDelete(artifact.Path);
+                throw;
+            }
+
+            if (portable.Mode == "only")
+                return new BuildOutputManifest(manifest.Metadata.Name, manifest.Metadata.Version, portableArtifacts);
+        }
+
         if (manifest.Build.Macos?.AppBundle is { } appBundle)
         {
             ct.ThrowIfCancellationRequested();
@@ -91,8 +121,8 @@ public static class InstallerBuildPipeline
             var dmgPath = createDmg(source, Path.Combine(outputDirectory, ResolveOutputName(manifest, target, ".dmg")), manifest.Metadata.Name);
             if (manifest.Build.Signing?.Macos is { } signing)
                 await InstallerSigner.SignMacOsDmgAsync(dmgPath, signing, ct, signingRunner);
-            return new BuildOutputManifest(manifest.Metadata.Name, manifest.Metadata.Version,
-                [new BuildArtifact(target, RidMapping.ToDotNetRid(target), "dmg", dmgPath, new FileInfo(dmgPath).Length)]);
+            portableArtifacts.Add(new BuildArtifact(target, RidMapping.ToDotNetRid(target), "dmg", dmgPath, new FileInfo(dmgPath).Length));
+            return new BuildOutputManifest(manifest.Metadata.Name, manifest.Metadata.Version, portableArtifacts);
         }
 
         BuildLog.Info("Collecting files from manifest entries…");
@@ -163,7 +193,7 @@ public static class InstallerBuildPipeline
         BuildLog.Info($"Stubs root: {stubRoot}");
         BuildLog.Info($"Build targets: {string.Join(", ", manifest.Build.Targets)}");
 
-        var artifacts = new List<BuildArtifact>();
+        var artifacts = portableArtifacts;
 
         foreach (var target in manifest.Build.Targets)
         {
@@ -309,9 +339,11 @@ public static class InstallerBuildPipeline
     internal static string SerializeRuntimeManifest(InstallManifest manifest)
     {
         var signing = manifest.Build.Signing;
+        var portable = manifest.Build.PortableZip;
         var macos = manifest.Build.Macos;
         var appBundle = macos?.AppBundle;
         manifest.Build.Signing = null;
+        manifest.Build.PortableZip = null;
         if (macos is not null)
             macos.AppBundle = null;
         try
@@ -321,6 +353,7 @@ public static class InstallerBuildPipeline
         finally
         {
             manifest.Build.Signing = signing;
+            manifest.Build.PortableZip = portable;
             if (macos is not null)
                 macos.AppBundle = appBundle;
         }
@@ -511,10 +544,19 @@ public static class InstallerBuildPipeline
         return $"{safeName}-{target}{extension}";
     }
 
-    private static string SanitizeProductName(string name)
+    private static string ResolvePortableZipName(InstallManifest manifest, string target)
     {
-        var safeName = string.Join("_", name.Split(Path.GetInvalidFileNameChars(), StringSplitOptions.RemoveEmptyEntries)).Trim();
-        return string.IsNullOrEmpty(safeName) ? "setup" : safeName;
+        if (!string.IsNullOrWhiteSpace(manifest.Build.OutputName))
+        {
+            var resolved = ResolveOutputName(manifest, target, "");
+            if (resolved.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+                resolved = resolved[..^4];
+            else if (resolved.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+                resolved = resolved[..^4];
+            return resolved + "-portable.zip";
+        }
+
+        return SanitizeProductName($"{manifest.Metadata.Name}-{manifest.Metadata.Version}-{target}-portable") + ".zip";
     }
 
     private static bool IsWithinDirectory(string directory, string path)
@@ -530,4 +572,11 @@ public static class InstallerBuildPipeline
                 root.TrimEnd(Path.DirectorySeparatorChar),
                 comparison);
     }
+
+    private static string SanitizeProductName(string name)
+    {
+        var safeName = string.Join("_", name.Split(Path.GetInvalidFileNameChars(), StringSplitOptions.RemoveEmptyEntries)).Trim();
+        return string.IsNullOrEmpty(safeName) ? "setup" : safeName;
+    }
+
 }
