@@ -1,12 +1,14 @@
 using System.Runtime.InteropServices;
+using PolyInstall.Install;
 
 namespace PolyInstall.Uninstall;
 
 internal static class WindowsUninstallPrompt
 {
-    private const uint MbOkcancel = 0x00000001;
-    private const uint MbIconwarning = 0x00000030;
-    private const int Idcancel = 2;
+    private const uint MbYesno = 0x00000004;
+    private const uint MbIconquestion = 0x00000020;
+    private const uint MbDefbutton2 = 0x00000100;
+    private const int Idyes = 6;
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     private static extern int MessageBoxW(nint hWnd, string text, string caption, uint type);
@@ -15,9 +17,9 @@ internal static class WindowsUninstallPrompt
     {
         var r = MessageBoxW(
             0,
-            $"Remove {displayName} from this computer?",
-            "Uninstall",
-            MbOkcancel | MbIconwarning);
-        return r != Idcancel;
+            UninstallConfirmation.Message(displayName),
+            UninstallConfirmation.Caption(displayName),
+            MbYesno | MbIconquestion | MbDefbutton2);
+        return r == Idyes;
     }
 }

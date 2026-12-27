@@ -147,8 +147,9 @@ when no files have been written.
 The wizard marks the forward action with the accent style, keeps Cancel quieter, and lets Enter and Escape activate
 the default and cancel buttons.
 
-On Windows, PolyInstall can register an uninstaller in Apps & Features. On Linux and macOS, use the original
-installer with `--uninstall --install-dir <absolute-directory>`.
+On Windows, PolyInstall can register an uninstaller in Apps & Features. Interactive uninstall asks
+`Are you sure you want to remove {product} from this computer?` with Yes/No, and No is the default. Quiet uninstall
+(`--quiet`) skips the prompt. On Linux and macOS, use the original installer with `--uninstall --install-dir <absolute-directory>`.
 
 See the [installer comparison](https://bolorundurowb.github.io/PolyInstall/#installer-comparison) for packaging,
 customisation and uninstall trade-offs when evaluating PolyInstall alongside other installer generators.
