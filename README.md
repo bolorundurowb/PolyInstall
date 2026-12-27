@@ -178,6 +178,10 @@ PolyInstall, [open an issue](https://github.com/bolorundurowb/PolyInstall/issues
 See [CONTRIBUTING.md](CONTRIBUTING.md) to get started with development and
 [ARCHITECTURE.md](ARCHITECTURE.md) for an overview of the project internals.
 
+Every pull request that changes the wizard or other installer UI must include screenshots of the
+affected screens. Capture those screenshots with the Avalonia headless platform, store them under
+[`docs/screenshots/`](docs/screenshots/README.md), and attach them to the pull request.
+
 PolyInstall has been developed with the assistance of generative AI tools. Review and test generated installers
 in your target environments before distributing them.
 
