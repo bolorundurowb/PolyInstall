@@ -124,9 +124,16 @@ For more configuration options, see the [complete sample manifest](examples/poly
 AppImage packaging requires a Linux build host with `mksquashfs`. DMG packaging requires macOS with `hdiutil`.
 Windows and macOS installers also support optional code signing, with notarization available for macOS DMGs.
 
+On a macOS build host, set `build.macos.package: dmg` and `build.macos.app_bundle: Release/MyApp.app` with one
+macOS target to package a pre-built app directly. The image preserves the app bundle and includes an Applications
+shortcut. Installer payload files and stubs are optional in this mode. Existing DMG signing and notarisation
+settings apply.
+
 Use a graphical wizard for interactive desktop installation, or set `ui.mode: silent` to produce a smaller installer
 without a graphical interface. Wizard installers also accept `--silent` for unattended deployment.
 A licence step requires an explicit accept action before setup continues. Silent installs still use `--accept-eula`.
+The wizard marks the forward action with the accent style, keeps Cancel quieter, and lets Enter and Escape activate
+the default and cancel buttons.
 
 On Windows, PolyInstall can register an uninstaller in Apps & Features. On Linux and macOS, use the original
 installer with `--uninstall --install-dir <absolute-directory>`.

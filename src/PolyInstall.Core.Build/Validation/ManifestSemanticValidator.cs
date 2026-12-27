@@ -256,6 +256,15 @@ public static class ManifestSemanticValidator
                 "Set build.compression to 'brotli' or 'gzip'.");
         }
 
+        if (manifest.Build.Macos?.AppBundle is { } appBundle &&
+            (string.IsNullOrWhiteSpace(appBundle) || Path.IsPathRooted(appBundle) || appBundle.Contains(':') || appBundle.Contains('\\') ||
+             appBundle.Replace('\\', '/').Split('/').Contains("..") ||
+             !appBundle.EndsWith(".app", StringComparison.OrdinalIgnoreCase) ||
+             !string.Equals(manifest.Build.Macos.Package, "dmg", StringComparison.OrdinalIgnoreCase) ||
+             manifest.Build.Targets.Count != 1 || !manifest.Build.Targets[0].StartsWith("osx-", StringComparison.OrdinalIgnoreCase)))
+            Add(errors, "PI114", "build.macos.app_bundle requires a relative .app directory, package: dmg and one macOS target.",
+                "build.macos.app_bundle", "Specify the pre-built .app directory relative to the build base and a single macOS target.");
+
         ValidateSigning(manifest, errors);
     }
 
@@ -365,7 +374,7 @@ public static class ManifestSemanticValidator
 
     private static void ValidateFiles(InstallManifest manifest, List<ManifestDiagnostic> errors)
     {
-        if (manifest.Files.Count == 0)
+        if (manifest.Files.Count == 0 && manifest.Build.Macos?.AppBundle is null)
         {
             Add(errors, "PI106", "files must contain at least one entry.", "files",
                 "Add at least one files entry with a relative source_dir.");

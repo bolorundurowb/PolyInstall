@@ -871,6 +871,19 @@ public partial class MainWindow : Window
         foreach (var option in options)
         {
             var button = new Button { Content = option, MinWidth = 96 };
+            if (WizardDialogButtons.IsPrimary(option, defaultChoice))
+            {
+                button.Classes.Add("accent");
+                button.IsDefault = true;
+            }
+            else if (WizardDialogButtons.IsQuiet(option))
+            {
+                button.Classes.Add("flat");
+            }
+
+            if (WizardDialogButtons.IsCancelChoice(option, defaultChoice))
+                button.IsCancel = true;
+
             button.Click += (_, _) =>
             {
                 selected = option;
