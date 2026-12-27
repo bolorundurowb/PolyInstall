@@ -137,6 +137,7 @@ settings apply.
 
 Use a graphical wizard for interactive desktop installation, or set `ui.mode: silent` to produce a smaller installer
 without a graphical interface. Wizard installers also accept `--silent` for unattended deployment.
+A licence step requires an explicit accept action before setup continues. Silent installs still use `--accept-eula`.
 Forward buttons are labelled for the current step, including **I accept**, **Install**, **Update**, **Repair**,
 **Finish**, and **Close**.
 The wizard marks the forward action with the accent style, keeps Cancel quieter, and lets Enter and Escape activate
