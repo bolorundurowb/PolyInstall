@@ -140,6 +140,8 @@ without a graphical interface. Wizard installers also accept `--silent` for unat
 A licence step requires an explicit accept action before setup continues. Silent installs still use `--accept-eula`.
 Forward buttons are labelled for the current step, including **I accept**, **Install**, **Update**, **Repair**,
 **Finish**, and **Close**.
+The destination step rejects an empty folder. If installation fails, Close remains available, and Back is available
+when no files have been written.
 The wizard marks the forward action with the accent style, keeps Cancel quieter, and lets Enter and Escape activate
 the default and cancel buttons.
 
