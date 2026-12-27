@@ -1,0 +1,75 @@
+# PolyInstall documentation v3.2.0
+
+PolyInstall packages application files into self-contained installers using a YAML manifest.
+
+- [JSON Schema](https://bolorundurowb.github.io/PolyInstall/schema/v1.json)
+- [Quick start](https://bolorundurowb.github.io/PolyInstall/getting-started/quick-start/)
+
+## Getting started
+
+- [What is PolyInstall?](https://bolorundurowb.github.io/PolyInstall/markdown/getting-started/introduction.md)
+- [Install PolyInstall](https://bolorundurowb.github.io/PolyInstall/markdown/getting-started/installation.md)
+- [Build your first installer](https://bolorundurowb.github.io/PolyInstall/markdown/getting-started/quick-start.md)
+- [Understand the manifest](https://bolorundurowb.github.io/PolyInstall/markdown/getting-started/concepts.md)
+
+## Building installers
+
+- [Build for multiple platforms](https://bolorundurowb.github.io/PolyInstall/markdown/building/targets.md)
+- [Package your application files](https://bolorundurowb.github.io/PolyInstall/markdown/building/files.md)
+
+## Installation experience
+
+- [Customise your installer wizard](https://bolorundurowb.github.io/PolyInstall/markdown/experience/wizard.md)
+- [Let users choose optional components](https://bolorundurowb.github.io/PolyInstall/markdown/experience/features.md)
+- [Run unattended installations](https://bolorundurowb.github.io/PolyInstall/markdown/experience/silent.md)
+
+## System integration
+
+- [Create shortcuts and file associations](https://bolorundurowb.github.io/PolyInstall/markdown/integration/shortcuts.md)
+- [Run lifecycle tasks](https://bolorundurowb.github.io/PolyInstall/markdown/integration/tasks.md)
+- [Configure PATH and environment variables](https://bolorundurowb.github.io/PolyInstall/markdown/integration/environment.md)
+- [Install a background service](https://bolorundurowb.github.io/PolyInstall/markdown/integration/services.md)
+
+## Distribution
+
+- [Choose a distribution format](https://bolorundurowb.github.io/PolyInstall/markdown/distribution/formats.md)
+- [Build a Windows installer](https://bolorundurowb.github.io/PolyInstall/markdown/distribution/windows.md)
+- [Package a Linux AppImage](https://bolorundurowb.github.io/PolyInstall/markdown/distribution/appimage.md)
+- [Package a macOS DMG](https://bolorundurowb.github.io/PolyInstall/markdown/distribution/dmg.md)
+- [Build a portable ZIP](https://bolorundurowb.github.io/PolyInstall/markdown/distribution/portable.md)
+- [Sign your releases](https://bolorundurowb.github.io/PolyInstall/markdown/distribution/signing.md)
+
+## Installation lifecycle
+
+- [Install, update, repair and uninstall](https://bolorundurowb.github.io/PolyInstall/markdown/lifecycle/install-update-uninstall.md)
+
+## Automation
+
+- [Build installers in CI](https://bolorundurowb.github.io/PolyInstall/markdown/automation/github-actions.md)
+
+## Reference
+
+- [Platform compatibility](https://bolorundurowb.github.io/PolyInstall/markdown/reference/compatibility.md)
+- [Path placeholders and environment variables](https://bolorundurowb.github.io/PolyInstall/markdown/reference/placeholders.md)
+- [CLI command reference](https://bolorundurowb.github.io/PolyInstall/markdown/reference/cli.md)
+- [Manifest overview](https://bolorundurowb.github.io/PolyInstall/markdown/reference/manifest.md)
+- [Application metadata](https://bolorundurowb.github.io/PolyInstall/markdown/reference/metadata.md)
+- [Build options](https://bolorundurowb.github.io/PolyInstall/markdown/reference/build.md)
+- [Signing options](https://bolorundurowb.github.io/PolyInstall/markdown/reference/signing.md)
+- [Installer UI options](https://bolorundurowb.github.io/PolyInstall/markdown/reference/ui.md)
+- [Wizard steps](https://bolorundurowb.github.io/PolyInstall/markdown/reference/wizard-steps.md)
+- [Payload files](https://bolorundurowb.github.io/PolyInstall/markdown/reference/files.md)
+- [File associations](https://bolorundurowb.github.io/PolyInstall/markdown/reference/file-associations.md)
+- [Optional features](https://bolorundurowb.github.io/PolyInstall/markdown/reference/features.md)
+- [Services](https://bolorundurowb.github.io/PolyInstall/markdown/reference/services.md)
+- [Lifecycle tasks](https://bolorundurowb.github.io/PolyInstall/markdown/reference/tasks.md)
+- [Task entries](https://bolorundurowb.github.io/PolyInstall/markdown/reference/task-entries.md)
+- [Task action parameters](https://bolorundurowb.github.io/PolyInstall/markdown/reference/task-actions.md)
+- [Diagnostic codes](https://bolorundurowb.github.io/PolyInstall/markdown/reference/diagnostics.md)
+
+## Resources
+
+- [Complete examples](https://bolorundurowb.github.io/PolyInstall/markdown/resources/examples.md)
+- [Troubleshooting](https://bolorundurowb.github.io/PolyInstall/markdown/resources/troubleshooting.md)
+- [Release notes](https://bolorundurowb.github.io/PolyInstall/markdown/resources/releases.md)
+- [Contributing](https://bolorundurowb.github.io/PolyInstall/markdown/resources/contributing.md)

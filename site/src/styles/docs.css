@@ -1,0 +1,18 @@
+:root {
+  --sl-color-accent-low: #3e1733;
+  --sl-color-accent: #d576b7;
+  --sl-color-accent-high: #f6cce9;
+  --sl-content-width: 48rem;
+  --sl-text-base: 1rem;
+}
+:root[data-theme='light'] {
+  --sl-color-accent-low: #f5e1ef;
+  --sl-color-accent: #78095a;
+  --sl-color-accent-high: #4a0337;
+}
+.sl-markdown-content table { display: block; overflow-x: auto; max-width: 100%; }
+.sl-markdown-content td { min-width: 8rem; }
+.sl-markdown-content th:first-child { min-width: 7rem; }
+.sl-markdown-content img { border-radius: .5rem; border: 1px solid var(--sl-color-gray-5); }
+.sl-markdown-content a { text-underline-offset: .16em; }
+.sl-markdown-content pre { tab-size: 2; }

@@ -1,0 +1,11 @@
+site/node_modules/
+site/.astro/
+site/dist/
+site/validation/
+site/public/markdown/
+site/public/llms.txt
+site/migrate.mjs
+site/enrich.mjs
+site/add-tabs.mjs
+site/add-guides.mjs
+site/polish.mjs

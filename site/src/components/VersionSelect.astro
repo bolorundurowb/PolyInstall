@@ -1,0 +1,15 @@
+---
+import Default from '@astrojs/starlight/components/SocialIcons.astro';
+---
+<label class="version-picker">
+  <span class="sr-only">Documentation version</span>
+  <select aria-label="Documentation version" onchange="if (this.value) location.href = this.value">
+    <option value="/PolyInstall/" selected>v3.2.0</option>
+    <option value="/PolyInstall/versions/3.1.0/">v3.1.0</option>
+    <option value="https://github.com/bolorundurowb/PolyInstall/releases">Older releases</option>
+  </select>
+</label>
+<Default />
+<style>
+  select { background: var(--sl-color-bg); color: var(--sl-color-text); border: 1px solid var(--sl-color-gray-5); border-radius: .25rem; font-size: .8rem; padding: .35rem; }
+</style>

@@ -1,0 +1,13 @@
+# yaml-language-server: $schema=https://bolorundurowb.github.io/PolyInstall/schema/v1.json
+metadata:
+  name: UnattendedApp
+  version: 1.0.0
+  publisher: Example Ltd
+build:
+  output_dir: dist
+  targets: [windows-x64]
+files:
+  - source_dir: payload
+    include: ["**/*"]
+ui:
+  mode: silent

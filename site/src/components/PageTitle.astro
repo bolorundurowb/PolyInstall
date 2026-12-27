@@ -1,0 +1,12 @@
+---
+import Default from '@astrojs/starlight/components/PageTitle.astro';
+import navigation from '../../navigation.json';
+const route = Astro.locals.starlightRoute;
+const item = navigation.find(group => group.items.some(item => item.slug === route.id));
+---
+{item && <nav aria-label="Breadcrumb" class="breadcrumb"><a href="/PolyInstall/">Documentation</a><span aria-hidden="true"> / </span><span>{item.label}</span></nav>}
+<Default />
+<style>
+.breadcrumb { font-size: .85rem; color: var(--sl-color-gray-2); margin-bottom: .5rem; }
+.breadcrumb a { color: var(--sl-color-text-accent); text-decoration: none; }
+</style>

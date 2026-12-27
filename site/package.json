@@ -1,0 +1,16 @@
+{
+  "dependencies": {
+    "@astrojs/starlight": "0.43.4",
+    "astro": "7.5.3",
+    "cheerio": "1.2.0",
+    "playwright": "1.66.1",
+    "sharp": "0.35.6"
+  },
+  "scripts": {
+    "build": "node export-markdown.mjs && astro build",
+    "dev": "astro dev",
+    "preview": "astro preview",
+    "check:links": "node check-links.mjs",
+    "test:browser": "node test-browser.mjs"
+  }
+}

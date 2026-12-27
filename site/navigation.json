@@ -1,0 +1,217 @@
+[
+  {
+    "label": "Getting started",
+    "items": [
+      {
+        "label": "What is PolyInstall?",
+        "slug": "getting-started/introduction"
+      },
+      {
+        "label": "Install PolyInstall",
+        "slug": "getting-started/installation"
+      },
+      {
+        "label": "Build your first installer",
+        "slug": "getting-started/quick-start"
+      },
+      {
+        "label": "Understand the manifest",
+        "slug": "getting-started/concepts"
+      }
+    ]
+  },
+  {
+    "label": "Building installers",
+    "items": [
+      {
+        "label": "Build for multiple platforms",
+        "slug": "building/targets"
+      },
+      {
+        "label": "Package your application files",
+        "slug": "building/files"
+      }
+    ]
+  },
+  {
+    "label": "Installation experience",
+    "items": [
+      {
+        "label": "Customise your installer wizard",
+        "slug": "experience/wizard"
+      },
+      {
+        "label": "Let users choose optional components",
+        "slug": "experience/features"
+      },
+      {
+        "label": "Run unattended installations",
+        "slug": "experience/silent"
+      }
+    ]
+  },
+  {
+    "label": "System integration",
+    "items": [
+      {
+        "label": "Create shortcuts and file associations",
+        "slug": "integration/shortcuts"
+      },
+      {
+        "label": "Run lifecycle tasks",
+        "slug": "integration/tasks"
+      },
+      {
+        "label": "Configure PATH and environment variables",
+        "slug": "integration/environment"
+      },
+      {
+        "label": "Install a background service",
+        "slug": "integration/services"
+      }
+    ]
+  },
+  {
+    "label": "Distribution",
+    "items": [
+      {
+        "label": "Choose a distribution format",
+        "slug": "distribution/formats"
+      },
+      {
+        "label": "Build a Windows installer",
+        "slug": "distribution/windows"
+      },
+      {
+        "label": "Package a Linux AppImage",
+        "slug": "distribution/appimage"
+      },
+      {
+        "label": "Package a macOS DMG",
+        "slug": "distribution/dmg"
+      },
+      {
+        "label": "Build a portable ZIP",
+        "slug": "distribution/portable"
+      },
+      {
+        "label": "Sign your releases",
+        "slug": "distribution/signing"
+      }
+    ]
+  },
+  {
+    "label": "Installation lifecycle",
+    "items": [
+      {
+        "label": "Install, update, repair and uninstall",
+        "slug": "lifecycle/install-update-uninstall"
+      }
+    ]
+  },
+  {
+    "label": "Automation",
+    "items": [
+      {
+        "label": "Build installers in CI",
+        "slug": "automation/github-actions"
+      }
+    ]
+  },
+  {
+    "label": "Reference",
+    "items": [
+      {
+        "label": "Platform compatibility",
+        "slug": "reference/compatibility"
+      },
+      {
+        "label": "Path placeholders and environment variables",
+        "slug": "reference/placeholders"
+      },
+      {
+        "label": "CLI command reference",
+        "slug": "reference/cli"
+      },
+      {
+        "label": "Manifest overview",
+        "slug": "reference/manifest"
+      },
+      {
+        "label": "Application metadata",
+        "slug": "reference/metadata"
+      },
+      {
+        "label": "Build options",
+        "slug": "reference/build"
+      },
+      {
+        "label": "Signing options",
+        "slug": "reference/signing"
+      },
+      {
+        "label": "Installer UI options",
+        "slug": "reference/ui"
+      },
+      {
+        "label": "Wizard steps",
+        "slug": "reference/wizard-steps"
+      },
+      {
+        "label": "Payload files",
+        "slug": "reference/files"
+      },
+      {
+        "label": "File associations",
+        "slug": "reference/file-associations"
+      },
+      {
+        "label": "Optional features",
+        "slug": "reference/features"
+      },
+      {
+        "label": "Services",
+        "slug": "reference/services"
+      },
+      {
+        "label": "Lifecycle tasks",
+        "slug": "reference/tasks"
+      },
+      {
+        "label": "Task entries",
+        "slug": "reference/task-entries"
+      },
+      {
+        "label": "Task action parameters",
+        "slug": "reference/task-actions"
+      },
+      {
+        "label": "Diagnostic codes",
+        "slug": "reference/diagnostics"
+      }
+    ],
+    "collapsed": true
+  },
+  {
+    "label": "Resources",
+    "items": [
+      {
+        "label": "Complete examples",
+        "slug": "resources/examples"
+      },
+      {
+        "label": "Troubleshooting",
+        "slug": "resources/troubleshooting"
+      },
+      {
+        "label": "Release notes",
+        "slug": "resources/releases"
+      },
+      {
+        "label": "Contributing",
+        "slug": "resources/contributing"
+      }
+    ],
+    "collapsed": true
+  }
+]
