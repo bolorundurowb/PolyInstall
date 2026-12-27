@@ -16,7 +16,10 @@ namespace PolyInstall.UI;
 public partial class MainWindow : Window
 {
     private int _stepIndex;
+    private bool _eulaAccepted;
+    private bool _eulaLoaded;
     private TextBox? _destinationBox;
+    private TextBlock? _destinationError;
     private TextBlock? _progressText;
     private TextBlock? _progressLogText;
     private ProgressBar? _progressBar;
@@ -29,6 +32,7 @@ public partial class MainWindow : Window
     private bool _installInProgress;
     private bool _installTouchedDisk;
     private bool _installRan;
+    private bool _installFailed;
     private IReadOnlyList<string> _installWarnings = [];
     private string? _activeInstallDirectory;
     private InstallMode _activeInstallMode = InstallMode.Install;
@@ -127,10 +131,29 @@ public partial class MainWindow : Window
         var step = _steps[index];
         StepTitle.Text = step.Title ?? step.Type;
         StepContent.Content = BuildStepUi(step);
-        NextButton.Content = index == _steps.Count - 1 ? "Close" : "Next";
+        NextButton.Content = WizardActionLabels.Forward(
+            _steps,
+            index,
+            InstallBootstrap.SelectedInstallMode,
+            _installRan);
+        if (step.Type.Equals("eula", StringComparison.OrdinalIgnoreCase))
+            NextButton.IsEnabled = WizardEula.CanAdvance(_eulaLoaded, _eulaAccepted);
+        else if (!_installInProgress)
+            NextButton.IsEnabled = true;
+
         // After a successful install, Cancel no longer makes sense — only Close.
         if (_installRan)
             CancelButton.IsEnabled = false;
+        if (WizardActionLabels.IsFinishPage(_steps, index))
+        {
+            BackButton.IsVisible = false;
+            CancelButton.IsVisible = false;
+        }
+        else
+        {
+            BackButton.IsVisible = true;
+            CancelButton.IsVisible = true;
+        }
     }
 
     private Control BuildStepUi(WizardStep step)
@@ -300,21 +323,45 @@ public partial class MainWindow : Window
 
     private Control BuildEula(WizardStep step)
     {
+        _eulaLoaded = false;
         var path = step.Source;
         if (string.IsNullOrWhiteSpace(path))
-            return new TextBlock { Text = "No EULA source configured." };
-        var full = Path.IsPathRooted(path)
-            ? path
-            : Path.Combine(InstallBootstrap.ExtractRoot, path.Replace('/', Path.DirectorySeparatorChar));
+            return new TextBlock { Text = WizardEula.MissingSourceMessage, TextWrapping = TextWrapping.Wrap };
+
+        var full = WizardEula.ResolvePath(InstallBootstrap.ExtractRoot, path);
         if (!File.Exists(full))
-            return new TextBlock { Text = $"EULA file not found: {full}" };
-        return new ScrollViewer
+            return new TextBlock { Text = WizardEula.MissingFileMessage, TextWrapping = TextWrapping.Wrap };
+
+        _eulaLoaded = true;
+        var accept = new CheckBox
         {
-            VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
-            Content = new TextBlock
+            Content = "I accept the licence terms",
+            IsChecked = _eulaAccepted,
+            Margin = new Thickness(0, 12, 0, 0),
+        };
+        accept.IsCheckedChanged += (_, _) =>
+        {
+            _eulaAccepted = accept.IsChecked == true;
+            NextButton.IsEnabled = WizardEula.CanAdvance(_eulaLoaded, _eulaAccepted);
+        };
+        DockPanel.SetDock(accept, Dock.Bottom);
+
+        return new DockPanel
+        {
+            Children =
             {
-                Text = File.ReadAllText(full),
-                TextWrapping = TextWrapping.Wrap,
+                accept,
+                new ScrollViewer
+                {
+                    VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
+                    Padding = new Thickness(0, 0, 0, 12),
+                    Content = new TextBlock
+                    {
+                        Text = File.ReadAllText(full),
+                        TextWrapping = TextWrapping.Wrap,
+                        Margin = new Thickness(0, 0, 0, 8),
+                    },
+                },
             },
         };
     }
@@ -342,6 +389,11 @@ public partial class MainWindow : Window
         Grid.SetColumn(browseButton, 1);
         destinationRow.Children.Add(_destinationBox);
         destinationRow.Children.Add(browseButton);
+        _destinationError = new TextBlock
+        {
+            TextWrapping = TextWrapping.Wrap,
+            IsVisible = false,
+        };
 
         return new StackPanel
         {
@@ -356,6 +408,7 @@ public partial class MainWindow : Window
                     TextWrapping = TextWrapping.Wrap,
                 },
                 destinationRow,
+                _destinationError,
             },
         };
     }
@@ -482,15 +535,40 @@ public partial class MainWindow : Window
     private async void OnNext(object? sender, RoutedEventArgs e)
     {
         var step = _steps[_stepIndex];
+        if (step.Type.Equals("eula", StringComparison.OrdinalIgnoreCase)
+            && !WizardEula.CanAdvance(_eulaLoaded, _eulaAccepted))
+        {
+            return;
+        }
+
         if (step.Type.Equals("destination", StringComparison.OrdinalIgnoreCase) && _destinationBox is { } destBox)
         {
             var destination = (destBox.Text ?? string.Empty).Trim();
+            if (!WizardDestination.TryValidate(destination, out var destinationError))
+            {
+                if (_destinationError is not null)
+                {
+                    _destinationError.Text = destinationError;
+                    _destinationError.IsVisible = true;
+                }
+                return;
+            }
+
+            if (_destinationError is not null)
+                _destinationError.IsVisible = false;
             InstallBootstrap.InstallDirectory = destination;
             DetectExistingInstallAtSelectedDestination(destination);
         }
         else if (step.Type.Equals("features", StringComparison.OrdinalIgnoreCase))
         {
             CaptureFeatureSelections();
+        }
+
+        if (_installFailed
+            && _steps[_stepIndex].Type.Equals("progress", StringComparison.OrdinalIgnoreCase))
+        {
+            Close();
+            return;
         }
 
         if (_stepIndex >= _steps.Count - 1)
@@ -524,6 +602,7 @@ public partial class MainWindow : Window
     {
         _installCts = new CancellationTokenSource();
         _installInProgress = true;
+        _installFailed = false;
         _installTouchedDisk = false;
         _activeInstallDirectory = null;
         _activeInstallMode = InstallBootstrap.SelectedInstallMode;
@@ -588,6 +667,11 @@ public partial class MainWindow : Window
                 }
                 _installWarnings = result.Warnings;
                 _installRan = true;
+                NextButton.Content = WizardActionLabels.Forward(
+                    _steps,
+                    _stepIndex,
+                    InstallBootstrap.SelectedInstallMode,
+                    installCompleted: true);
                 NextButton.IsEnabled = true;
                 BackButton.IsEnabled = false;
                 CancelButton.IsEnabled = false;
@@ -606,6 +690,10 @@ public partial class MainWindow : Window
                 AppendProgressEntry("Error: " + ex.Message);
                 if (_progressBar is not null)
                     _progressBar.IsIndeterminate = false;
+                _installFailed = true;
+                NextButton.Content = "Close";
+                NextButton.IsEnabled = true;
+                BackButton.IsEnabled = !_installTouchedDisk;
                 CancelButton.IsEnabled = false;
             });
         }
@@ -702,8 +790,11 @@ public partial class MainWindow : Window
 
     private void OnBack(object? sender, RoutedEventArgs e)
     {
-        if (_stepIndex > 0)
+        if (_stepIndex > 0 && !_installTouchedDisk)
+        {
+            _installFailed = false;
             RenderStep(_stepIndex - 1);
+        }
     }
 
     private async void OnCancel(object? sender, RoutedEventArgs e)

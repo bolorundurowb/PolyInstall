@@ -124,6 +124,12 @@ For more configuration options, see the [complete sample manifest](examples/poly
 AppImage packaging requires a Linux build host with `mksquashfs`. DMG packaging requires macOS with `hdiutil`.
 Windows and macOS installers also support optional code signing, with notarization available for macOS DMGs.
 
+Set `build.portable_zip.source_dir` to a publish directory relative to the build base. Use `mode: alongside`
+(the default) to emit both an installer and a ZIP, or `mode: only` to produce the ZIP without installer files or
+stubs. With multiple targets, include `{target}` in the source directory. For macOS targets, build on macOS and
+point the source directory at the signed `.app` bundle, or at a directory that contains exactly one `.app`.
+Each ZIP is versioned and listed as `portable-zip` in the build output metadata.
+
 On a macOS build host, set `build.macos.package: dmg` and `build.macos.app_bundle: Release/MyApp.app` with one
 macOS target to package a pre-built app directly. The image preserves the app bundle and includes an Applications
 shortcut. Installer payload files and stubs are optional in this mode. Existing DMG signing and notarisation
@@ -133,6 +139,11 @@ Use a graphical wizard for interactive desktop installation, or set `ui.mode: si
 without a graphical interface. Wizard installers also accept `--silent` for unattended deployment.
 The wizard header prefers the packaged application's logo. Set `ui.logo_path` to override that choice. When no
 product branding is available, the header image is hidden.
+A licence step requires an explicit accept action before setup continues. Silent installs still use `--accept-eula`.
+Forward buttons are labelled for the current step, including **I accept**, **Install**, **Update**, **Repair**,
+**Finish**, and **Close**.
+The destination step rejects an empty folder. If installation fails, Close remains available, and Back is available
+when no files have been written.
 The wizard marks the forward action with the accent style, keeps Cancel quieter, and lets Enter and Escape activate
 the default and cancel buttons.
 
@@ -173,6 +184,10 @@ PolyInstall, [open an issue](https://github.com/bolorundurowb/PolyInstall/issues
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) to get started with development and
 [ARCHITECTURE.md](ARCHITECTURE.md) for an overview of the project internals.
+
+Every pull request that changes the wizard or other installer UI must include screenshots of the
+affected screens. Capture those screenshots with the Avalonia headless platform, store them under
+[`docs/screenshots/`](docs/screenshots/README.md), and attach them to the pull request.
 
 PolyInstall has been developed with the assistance of generative AI tools. Review and test generated installers
 in your target environments before distributing them.
