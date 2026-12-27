@@ -18,7 +18,7 @@ try{
  for(const [name,viewport] of [['desktop',{width:1440,height:900}],['mobile',{width:390,height:844}],['small-mobile',{width:320,height:740}]]){
   const page=await browser.newPage({viewport,hasTouch:name!=='desktop',isMobile:name!=='desktop'});
   page.on('pageerror',err=>errors.push(name+': '+err.message));
-  for(const route of ['', 'getting-started/quick-start/','reference/task-actions/','resources/examples/','experience/wizard/']){
+  for(const route of ['', 'getting-started/quick-start/','reference/task-actions/','reference/schema-fields/','resources/examples/','experience/wizard/']){
    const response=await page.goto(base+route);assert.equal(response.status(),200);
    await page.waitForTimeout(250);
    const dimensions=await page.evaluate(()=>({w:document.documentElement.scrollWidth,v:innerWidth}));
@@ -54,6 +54,7 @@ try{
  }
  assert.deepEqual(errors,[]);
 }finally{await browser.close();server.close();}
+
 
 
 

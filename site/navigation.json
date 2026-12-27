@@ -138,6 +138,10 @@
         "slug": "reference/manifest"
       },
       {
+        "label": "Schema field index",
+        "slug": "reference/schema-fields"
+      },
+      {
         "label": "Application metadata",
         "slug": "reference/metadata"
       },

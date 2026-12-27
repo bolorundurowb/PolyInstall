@@ -10,6 +10,8 @@ PolyInstall manifests are YAML documents that validate against the published sch
 # yaml-language-server: $schema=https://bolorundurowb.github.io/PolyInstall/schema/v1.json
 ```
 
+See the [generated schema field index](/PolyInstall/reference/schema-fields/) for structural types, defaults and schema requirements. Use the detailed pages for semantic constraints and practical guidance.
+
 ## Start small
 
 For a first installer, set [`metadata`](/PolyInstall/reference/metadata/#metadata), [`build`](/PolyInstall/reference/build/#build), [`ui`](/PolyInstall/reference/ui/#ui), and [`files`](/PolyInstall/reference/files/#files-entries). Leave [`tasks`](/PolyInstall/reference/tasks/#tasks) empty until you need shortcuts, registry values, desktop entries, or permissions.
@@ -38,4 +40,5 @@ The root object groups product metadata, build settings, UI flow, payload select
 | [`tasks`](/PolyInstall/reference/tasks/#tasks) | object or null | Optional lifecycle actions that run before or after install and uninstall phases. | Use only when copying files is not enough, for example creating a desktop shortcut. |
 | [`features`](/PolyInstall/reference/features/#features-entries) | array or null | Optional user-selectable feature list used by `files`, `tasks`, `file_associations`, and `services`. | Add a `features` wizard step when users should choose optional components. |
 | [`services`](/PolyInstall/reference/services/#services-entries) | array or null | Optional background service or daemon registrations. | Always include an OS `require` predicate so each service uses the right platform manager. |
+
 

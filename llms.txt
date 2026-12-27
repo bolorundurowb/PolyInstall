@@ -53,6 +53,7 @@ PolyInstall packages application files into self-contained installers using a YA
 - [Path placeholders and environment variables](https://bolorundurowb.github.io/PolyInstall/markdown/reference/placeholders.md)
 - [CLI command reference](https://bolorundurowb.github.io/PolyInstall/markdown/reference/cli.md)
 - [Manifest overview](https://bolorundurowb.github.io/PolyInstall/markdown/reference/manifest.md)
+- [Schema field index](https://bolorundurowb.github.io/PolyInstall/markdown/reference/schema-fields.md)
 - [Application metadata](https://bolorundurowb.github.io/PolyInstall/markdown/reference/metadata.md)
 - [Build options](https://bolorundurowb.github.io/PolyInstall/markdown/reference/build.md)
 - [Signing options](https://bolorundurowb.github.io/PolyInstall/markdown/reference/signing.md)
