@@ -261,7 +261,14 @@ stubs/
     PolyInstall.Runtime.exe
     PolyInstall.Runtime.Silent.exe
     PolyInstall.Uninstall.exe    # Windows + register_arp
+  win-arm64/
+    PolyInstall.Runtime.exe
+    PolyInstall.Runtime.Silent.exe
+    PolyInstall.Uninstall.exe    # Windows + register_arp
   linux-x64/
+    PolyInstall.Runtime
+    PolyInstall.Runtime.Silent
+  linux-arm64/
     PolyInstall.Runtime
     PolyInstall.Runtime.Silent
   osx-arm64/
@@ -269,7 +276,7 @@ stubs/
     PolyInstall.Runtime.Silent
 ```
 
-Both runtime stubs default to single-file, self-contained, and trimmed publishing (`PublishSingleFile`, `PublishTrimmed`, `SelfContained`, `EnableCompressionInSingleFile`) for local and cross-platform builds. The release workflow publishes `PolyInstall.Runtime.Silent` as a size-optimised Native AOT executable (`-p:PublishAot=true -p:OptimizationPreference=Size -p:PublishSingleFile=false`) on native Windows, Linux, and macOS runners.
+Both runtime stubs default to single-file, self-contained, and trimmed publishing (`PublishSingleFile`, `PublishTrimmed`, `SelfContained`, `EnableCompressionInSingleFile`) for local and cross-platform builds. The release workflow publishes `PolyInstall.Runtime.Silent` as a size-optimised Native AOT executable (`-p:PublishAot=true -p:OptimizationPreference=Size -p:PublishSingleFile=false`) on native Windows, Linux, and macOS runners, including the `win-arm64` and `linux-arm64` legs.
 
 On `osx-*` publishes, `ThinMacOsNatives.targets` thins universal `.dylib` files (Skia, HarfBuzz, AvaloniaNative) to the RID architecture via `lipo` / `llvm-lipo` before single-file bundling. Opt out with `-p:PolyInstallThinMacNatives=false`. Cross-compiling from Linux without LLVM skips thinning with a high-importance message; release CI installs LLVM and asserts the result.
 
@@ -293,6 +300,8 @@ Releases are produced by `.github/workflows/generate-release.yml` when `src/Dire
 | `polyinstall-<rid>-<tag>.zip` | Self-contained CLI, `schema/v1.json`, `stubs/` for that zip's host RID |
 | `stubs-<rid>-<tag>.zip` | Cross-target stub folders for building installers for other RIDs |
 | `SHA256SUMS.txt` | Checksums for release zips |
+
+Release RIDs are `win-x64`, `win-arm64`, `linux-x64`, `linux-arm64`, and `osx-arm64`.
 
 Bump `<Version>` in `src/Directory.Build.props` to trigger a new release. Pre-releases are marked when the version contains `-alpha` or `-beta`.
 

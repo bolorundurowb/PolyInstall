@@ -12,7 +12,7 @@ inputs:
     description: Stubs root containing one <rid>/ folder with PolyInstall.Runtime(.Silent) for the manifest target.
     required: true
   manifest-target:
-    description: Manifest build.targets token for the host platform (e.g. windows-x64, linux-x64, osx-arm64).
+    description: Manifest build.targets token for the host platform (e.g. windows-x64, windows-arm64, linux-x64, linux-arm64, osx-arm64).
     required: true
   work-dir:
     description: Scratch directory for the generated manifest, payload, and installers. Defaults under runner.temp.

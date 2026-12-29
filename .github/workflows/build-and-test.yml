@@ -1,6 +1,7 @@
 # CI restores/builds/tests PolyInstall.slnx (includes PolyInstall.Runtime, PolyInstall.Uninstall, CLI, UI, Core, tests).
 # generate-release.yml gates publishing on this workflow (via workflow_run), so it is the single source of truth for
-# "is master releasable" across all three OSes; do not duplicate its test matrix elsewhere.
+# "is master releasable" across Windows, Linux, and macOS, including the ARM64 Windows and Linux legs; do not
+# duplicate its test matrix elsewhere.
 name: Build, Test & Coverage
 
 on:
@@ -30,11 +31,21 @@ jobs:
             artifact: polyinstall-linux-x64
             cross_rid: win-x64
             manifest_target: linux-x64
+          - os: ubuntu-26.04-arm
+            rid: linux-arm64
+            artifact: polyinstall-linux-arm64
+            cross_rid: linux-x64
+            manifest_target: linux-arm64
           - os: windows-latest
             rid: win-x64
             artifact: polyinstall-win-x64
             cross_rid: linux-x64
             manifest_target: windows-x64
+          - os: windows-11-arm
+            rid: win-arm64
+            artifact: polyinstall-win-arm64
+            cross_rid: win-x64
+            manifest_target: windows-arm64
           - os: macos-latest
             rid: osx-arm64
             artifact: polyinstall-osx-arm64
@@ -60,7 +71,7 @@ jobs:
       # generated from them and must be regenerated and committed in the same change (AGENTS.md §9). Checked on
       # one leg only; the generator's output does not vary by OS.
       - name: Check generated schema is current
-        if: runner.os == 'Linux'
+        if: matrix.rid == 'linux-x64'
         shell: bash
         run: |
           set -euo pipefail
@@ -221,8 +232,8 @@ jobs:
         if: runner.os == 'Windows'
         run: >
           dotnet publish src/PolyInstall.Uninstall/PolyInstall.Uninstall.csproj
-          -c Release -r win-x64 -p:PublishAot=true -p:OptimizationPreference=Size
-          -p:PublishSingleFile=false -p:DebugType=none -o smoke-stubs/win-x64
+          -c Release -r ${{ matrix.rid }} -p:PublishAot=true -p:OptimizationPreference=Size
+          -p:PublishSingleFile=false -p:DebugType=none -o smoke-stubs/${{ matrix.rid }}
 
       - name: Windows uninstall and service cleanup smoke
         if: runner.os == 'Windows'

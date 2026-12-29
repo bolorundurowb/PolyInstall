@@ -93,7 +93,7 @@ ui:
       title: Complete
 ```
 
-Change the target to `linux-x64` or `osx-arm64` to package for Linux or Apple Silicon macOS.
+Change the target to `windows-arm64`, `linux-x64`, `linux-arm64`, or `osx-arm64` to package for those platforms.
 You can list multiple targets in the same manifest when you have the corresponding installer stubs and payload
 files suitable for each platform. Download additional stubs from the releases page as needed.
 

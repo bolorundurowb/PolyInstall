@@ -1,6 +1,6 @@
 # Release workflow publishes self-contained polyinstall CLI zips and installer stubs once "Build, Test & Coverage"
 # (build-and-test.yml) has gone green for the commit on master — that workflow is the single source of truth for
-# "is this commit releasable" across Windows, Linux, and macOS, so this workflow does not run its own test job and
+# "is this commit releasable" across Windows, Linux, and macOS, including ARM64 Windows and Linux, so this workflow does not run its own test job and
 # does not duplicate CI. workflow_dispatch remains available for a manual re-run, restricted to master.
 # Each CLI zip bundles only the stub for its host RID (e.g. polyinstall-win-x64 contains stubs/win-x64). Cross-platform
 # stubs are also published standalone as stubs-{rid}.zip artifacts for users who need them (see publish job).
@@ -93,9 +93,15 @@ jobs:
           - os: windows-latest
             rid: win-x64
             artifact: polyinstall-win-x64
+          - os: windows-11-arm
+            rid: win-arm64
+            artifact: polyinstall-win-arm64
           - os: ubuntu-latest
             rid: linux-x64
             artifact: polyinstall-linux-x64
+          - os: ubuntu-26.04-arm
+            rid: linux-arm64
+            artifact: polyinstall-linux-arm64
           - os: macos-latest
             rid: osx-arm64
             artifact: polyinstall-osx-arm64
@@ -181,11 +187,11 @@ jobs:
             -p:DebugType=none \
             -o "${bundled_root}"
 
-          if [[ "${RID}" == "win-x64" ]]; then
-            echo "Publishing PolyInstall.Uninstall for win-x64..."
+          if [[ "${RID}" == win-* ]]; then
+            echo "Publishing PolyInstall.Uninstall for ${RID}..."
             dotnet publish src/PolyInstall.Uninstall/PolyInstall.Uninstall.csproj \
               -c Release \
-              -r win-x64 \
+              -r "${RID}" \
               -o "${bundled_root}" \
               -p:PublishAot=true \
               -p:OptimizationPreference=Size \
@@ -257,6 +263,13 @@ jobs:
             runtime: PolyInstall.Runtime.exe
             silent: PolyInstall.Runtime.Silent.exe
             manifest_target: windows-x64
+          - os: windows-11-arm
+            rid: win-arm64
+            artifact: polyinstall-win-arm64
+            exe: polyinstall.exe
+            runtime: PolyInstall.Runtime.exe
+            silent: PolyInstall.Runtime.Silent.exe
+            manifest_target: windows-arm64
           - os: ubuntu-latest
             rid: linux-x64
             artifact: polyinstall-linux-x64
@@ -264,6 +277,13 @@ jobs:
             runtime: PolyInstall.Runtime
             silent: PolyInstall.Runtime.Silent
             manifest_target: linux-x64
+          - os: ubuntu-26.04-arm
+            rid: linux-arm64
+            artifact: polyinstall-linux-arm64
+            exe: polyinstall
+            runtime: PolyInstall.Runtime
+            silent: PolyInstall.Runtime.Silent
+            manifest_target: linux-arm64
           - os: macos-latest
             rid: osx-arm64
             artifact: polyinstall-osx-arm64
@@ -325,11 +345,25 @@ jobs:
           if (!(Test-Path -LiteralPath $stubRuntime)) { throw "standalone runtime stub not found: $stubRuntime" }
           if (!(Test-Path -LiteralPath $stubSilent)) { throw "standalone silent stub not found: $stubSilent" }
 
-          if ($rid -eq 'win-x64') {
+          if ($rid -like 'win-*') {
             $bundledUninstall = Join-Path (Split-Path -Parent $bundledRuntime) 'PolyInstall.Uninstall.exe'
             $stubUninstall = Join-Path (Split-Path -Parent $stubRuntime) 'PolyInstall.Uninstall.exe'
             if (!(Test-Path -LiteralPath $bundledUninstall)) { throw "bundled uninstall stub not found: $bundledUninstall" }
             if (!(Test-Path -LiteralPath $stubUninstall)) { throw "standalone uninstall stub not found: $stubUninstall" }
+          }
+
+          if ($rid -eq 'win-arm64') {
+            $arch = [System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString()
+            if ($arch -ne 'Arm64') {
+              throw "Expected an ARM64 Windows runner for the win-arm64 release leg, but OSArchitecture reported '$arch'. Pin the runner to windows-11-arm."
+            }
+          }
+
+          if ($rid -eq 'linux-arm64') {
+            $arch = (& uname -m).Trim()
+            if ($arch -ne 'aarch64') {
+              throw "Expected an ARM64 Linux runner for the linux-arm64 release leg, but 'uname -m' reported '$arch'. Pin the runner to ubuntu-26.04-arm."
+            }
           }
 
           if ($IsLinux -or $IsMacOS) {
