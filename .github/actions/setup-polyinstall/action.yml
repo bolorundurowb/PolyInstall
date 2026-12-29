@@ -7,7 +7,7 @@ inputs:
     default: latest
     required: false
   rid:
-    description: Runtime identifier to install. Defaults from runner OS/architecture when supported.
+    description: Runtime identifier to install. Defaults from runner OS/architecture when supported (`win-x64`, `win-arm64`, `linux-x64`, `linux-arm64`, `osx-arm64`).
     required: false
   stub-rids:
     description: >-
@@ -74,8 +74,14 @@ runs:
             Windows:X64)
               rid="win-x64"
               ;;
+            Windows:ARM64)
+              rid="win-arm64"
+              ;;
             Linux:X64)
               rid="linux-x64"
+              ;;
+            Linux:ARM64)
+              rid="linux-arm64"
               ;;
             macOS:ARM64)
               rid="osx-arm64"
@@ -87,7 +93,7 @@ runs:
           esac
         fi
 
-        supported_rids=(win-x64 linux-x64 osx-arm64)
+        supported_rids=(win-x64 win-arm64 linux-x64 linux-arm64 osx-arm64)
 
         is_supported_rid() {
           local candidate

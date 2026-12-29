@@ -77,6 +77,8 @@ polyinstall build polyinstall.yaml --base . --json
 | osx-x64 | osx-x64 |
 | osx-arm64 | osx-arm64 |
 
+Official releases publish CLI archives and stubs for `win-x64`, `win-arm64`, `linux-x64`, `linux-arm64`, and `osx-arm64`. For `osx-x64`, publish matching stubs yourself.
+
 Each build target uses the collected payload. If application binaries differ by platform or architecture, stage the correct files and use separate manifests or build invocations. Cross-target stubs allow raw installer builds on another host, but native packaging and signing have host-specific requirements.
 
 - Windows produces an EXE. With `build.windows.register_arp: true` (default), the matching Windows uninstall stub is required.

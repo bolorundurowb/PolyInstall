@@ -10,6 +10,11 @@ $stubsRoot = (Resolve-Path -LiteralPath $Stubs).Path
 $work = [IO.Directory]::CreateTempSubdirectory('polyinstall-uninstall-')
 $name = 'PolyInstallSmoke-' + [guid]::NewGuid().ToString('N')
 $uninstallRoot = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall'
+$windowsTarget = if ([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture -eq 'Arm64') {
+    'windows-arm64'
+} else {
+    'windows-x64'
+}
 
 # Send the Yes command to the confirmation dialog owned by the uninstaller.
 Add-Type -TypeDefinition @'
@@ -64,7 +69,14 @@ public sealed class ServiceFixture : ServiceBase
     }
 }
 '@ | Set-Content -LiteralPath $serviceSource
-    $framework = Join-Path $env:windir 'Microsoft.NET/Framework64/v4.0.30319'
+    $framework = @(
+        (Join-Path $env:windir 'Microsoft.NET/Framework64/v4.0.30319'),
+        (Join-Path $env:windir 'Microsoft.NET/FrameworkArm64/v4.0.30319'),
+        (Join-Path $env:windir 'Microsoft.NET/Framework/v4.0.30319')
+    ) | Where-Object { Test-Path -LiteralPath (Join-Path $_ 'csc.exe') } | Select-Object -First 1
+    if (-not $framework) {
+        throw 'Could not find csc.exe to compile the Windows service smoke fixture.'
+    }
     $compiler = Join-Path $framework 'csc.exe'
     $serviceAssembly = Join-Path $framework 'System.ServiceProcess.dll'
     $serviceExecutable = Join-Path $payload.FullName 'service-fixture.exe'
@@ -78,7 +90,7 @@ metadata:
   publisher: PolyInstall
 build:
   output_dir: dist
-  targets: [windows-x64]
+  targets: [$windowsTarget]
   windows:
     install_scope: user
     register_arp: true
@@ -101,7 +113,7 @@ services:
     arguments: [$name]
 "@ | Set-Content -LiteralPath $manifestPath
     & $cliPath build $manifestPath --base $work.FullName --stubs $stubsRoot
-    $installer = Join-Path $work.FullName "dist/$name-windows-x64.exe"
+    $installer = Join-Path $work.FullName "dist/$name-$windowsTarget.exe"
 
     foreach ($entryPoint in 'interactive', 'quiet') {
         $installDir = Join-Path $work.FullName "install $entryPoint"

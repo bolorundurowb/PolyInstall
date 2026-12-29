@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Publish self-contained CLI archives and installer stubs for `win-arm64` and `linux-arm64`, so `windows-arm64` and `linux-arm64` manifests can be built from the official release assets.
+
 ## 3.0.0
 
 - Build the self-contained CLI and installers with .NET 11.
